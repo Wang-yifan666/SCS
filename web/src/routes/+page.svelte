@@ -18,16 +18,16 @@
 </script>
 
 <svelte:head>
-	<title>SCS · 学业过程管理系统</title>
-	<meta name="description" content="SCS 学业过程管理系统" />
+	<title>SCS · Student Course System</title>
+	<meta name="description" content="SCS（Student Course System）学生课程系统" />
 </svelte:head>
 
 <main class="min-h-screen bg-slate-50 text-slate-900">
 	<div class="mx-auto flex min-h-screen max-w-4xl flex-col justify-center px-6 py-16">
-		<p class="text-sm font-semibold tracking-[0.2em] text-blue-600">SCS · ACADEMIC MANAGEMENT</p>
-		<h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">学业过程管理系统</h1>
+		<p class="text-sm font-semibold tracking-[0.2em] text-blue-600">SCS · STUDENT COURSE SYSTEM</p>
+		<h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">学生课程系统</h1>
 		<p class="mt-4 max-w-2xl text-base leading-7 text-slate-600">
-			面向学生、教师、管理员与辅导员四类角色的学业过程管理平台。当前处于 Phase
+			面向学生、教师、管理员与辅导员四类角色的学生课程管理平台。当前处于 Phase
 			0，正在打通前后端基础链路。
 		</p>
 

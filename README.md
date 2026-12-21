@@ -1,6 +1,6 @@
-# SCS — 学业过程管理系统
+# SCS — Student Course System
 
-面向课程设计的学业过程管理系统（进阶版）。系统包含学生、教师、管理员、辅导员四类角色，后端采用 Rust（Axum + SQLx），Web 客户端采用 SvelteKit；Android 客户端在接口稳定后再启动。
+SCS（Student Course System，学生课程系统）是面向课程设计的学生课程管理平台，包含学生、教师、管理员、辅导员四类角色。后端采用 Rust（Axum + SQLx），Web 客户端采用 SvelteKit；Android 客户端在接口稳定后再启动。
 
 当前处于 Phase 0（项目骨架）：后端提供健康检查接口，Web 提供最小联调页面。
 
@@ -51,7 +51,7 @@ pnpm install
 pnpm dev
 ```
 
-浏览器访问 `http://localhost:5173`。开发服务器已将 `/api` 代理到 `http://127.0.0.1:8080`。
+浏览器访问 `http://127.0.0.1:5173`。开发服务器已将 `/api` 代理到 `http://127.0.0.1:8080`。
 
 ## 关键约定
 

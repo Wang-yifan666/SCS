@@ -1,13 +1,13 @@
 # SCS Web
 
-SCS 学业过程管理系统的 Web 客户端，使用 SvelteKit、TypeScript 与 Tailwind CSS。
+SCS（Student Course System，学生课程系统）的 Web 客户端，使用 SvelteKit、TypeScript 与 Tailwind CSS。
 
 开发与启动说明见仓库根目录 [README.md](../README.md)。
 
 ## 常用命令
 
 ```powershell
-pnpm dev          # 启动开发服务器（http://localhost:5173）
+pnpm dev          # 启动开发服务器（http://127.0.0.1:5173）
 pnpm check        # 类型检查
 pnpm lint         # Prettier + ESLint
 pnpm build        # 生产构建
