@@ -1,0 +1,61 @@
+SCS 数据库接口
+==============
+
+说明：
+后端通过 SQLx 直接访问 MySQL，没有 HTTP 接口。
+数据库组员负责表结构、约束、视图和授权；后端按下表读写数据。
+字段类型、索引和自增方式由数据库组员按第三范式确定。
+
+后端需要读写的最小表与字段
+--------------------------
+
+users：id, username, password_hash, role, status
+students：id, user_id, student_no, name, class_id, phone, email
+teachers：id, user_id, teacher_no, name, phone, email
+counselors：id, user_id, counselor_no, name, phone, email
+counselor_classes：counselor_id, class_id
+majors：id, name
+classes：id, major_id, name, grade
+semesters：id, name, start_date, end_date, is_current
+courses：id, code, name, credits
+course_prerequisites：course_id, prerequisite_course_id
+classrooms：id, building, room_no, capacity
+sections：id, course_id, semester_id, teacher_id, name, capacity, grade_deadline
+section_schedules：section_id, classroom_id, weekday, start_period, end_period
+enrollments：id, student_id, section_id, created_at
+grades：id, enrollment_id, score, entered_by, entered_at, updated_at
+grade_change_logs：id, grade_id, old_score, new_score, reason, changed_by, changed_at
+evaluations：id, enrollment_id, rating, comment, created_at
+
+必须保证的约束
+--------------
+
+1. username、student_no、teacher_no、counselor_no 各自唯一。
+2. enrollments 的唯一约束为 (student_id, section_id)，防止重复选课。
+3. grades.enrollment_id 唯一；evaluations.enrollment_id 唯一。
+4. 外键关系完整；被其他表引用的数据不能直接删除。
+5. score 范围为 0-100，rating 范围为 1-5。
+6. 不保存已选人数、平均分、及格率等统计字段，查询时实时计算。
+
+示例：学生选课前后的数据库读写
+------------------------------
+
+后端选课时会访问：
+
+1. 查询 sections：获取教学班的 capacity、course_id、semester_id。
+2. 查询 enrollments：统计该教学班当前已选人数。
+3. 查询 course_prerequisites，并结合该学生的 grades：
+   检查是否满足先修课程条件。
+4. 查询 enrollments：检查该学生是否已经选过这个教学班。
+5. 写入 enrollments：新增一条选课记录。
+
+对应 SQL 形态大致为：
+
+SELECT course_id, capacity FROM sections WHERE id = ?;
+SELECT COUNT(*) FROM enrollments WHERE section_id = ?;
+SELECT ... FROM course_prerequisites ...;
+SELECT ... FROM enrollments WHERE student_id = ? AND section_id = ?;
+INSERT INTO enrollments (student_id, section_id) VALUES (?, ?);
+
+报表统计直接对上述表做 SQL 聚合查询。
+如果数据库组员按课程要求提供视图，需告知后端视图名和列名，后端可直接查询视图。
