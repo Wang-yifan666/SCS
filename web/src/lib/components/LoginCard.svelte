@@ -103,7 +103,7 @@
 					type="text"
 					bind:value={username}
 					oninput={clearFeedback}
-					disabled={!hydrated}
+					disabled={!hydrated || loading}
 					autocomplete="username"
 					autocapitalize="none"
 					spellcheck="false"
@@ -139,14 +139,14 @@
 					type={showPassword ? 'text' : 'password'}
 					bind:value={password}
 					oninput={clearFeedback}
-					disabled={!hydrated}
+					disabled={!hydrated || loading}
 					autocomplete="current-password"
 					placeholder="请输入密码"
 					class="h-12 w-full rounded-xl border border-line bg-midnight pr-12 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-primary/70 focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 				/>
 				<button
 					type="button"
-					disabled={!hydrated}
+					disabled={!hydrated || loading}
 					class="absolute inset-y-0 right-1 flex items-center rounded-lg px-2.5 text-muted transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 					aria-label={showPassword ? '隐藏密码' : '显示密码'}
 					aria-pressed={showPassword}

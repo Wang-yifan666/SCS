@@ -9,7 +9,7 @@ SCS（Student Course System，学生课程系统）的 Web 客户端，使用 Sv
 - `/`：深色登录入口，当前使用 Mock 认证，演示账号显示在登录卡片中
 - `/status`：后端健康检查与系统状态页
 
-Mock 认证隔离在 `src/lib/auth/mock-auth.ts`，仅用于界面演示。全局反色跟随光标由 `src/lib/components/BlendCursor.svelte` 提供，仅在桌面端启用。
+Mock 认证隔离在 `src/lib/auth/mock-auth.ts`，仅用于界面演示。反色跟随光标由 `src/lib/components/BlendCursor.svelte` 提供，目前仅在登录页启用，且仅在桌面端显示。
 
 ## 常用命令
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BlendCursor from '../lib/components/BlendCursor.svelte';
 	import BrandMark from '../lib/components/BrandMark.svelte';
 	import LoginCard from '../lib/components/LoginCard.svelte';
 </script>
@@ -80,3 +81,6 @@
 		</section>
 	</div>
 </main>
+
+<!-- Kept outside isolating wrappers so the cursor can blend with the whole login page. -->
+<BlendCursor />
