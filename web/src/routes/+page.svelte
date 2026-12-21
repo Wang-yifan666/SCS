@@ -24,8 +24,15 @@
 
 <main class="min-h-screen bg-slate-50 text-slate-900">
 	<div class="mx-auto flex min-h-screen max-w-4xl flex-col justify-center px-6 py-16">
-		<p class="text-sm font-semibold tracking-[0.2em] text-blue-600">SCS · STUDENT COURSE SYSTEM</p>
-		<h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">学生课程系统</h1>
+		<div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+			<img src="/app-icon.png" alt="SCS" width="64" height="64" class="h-16 w-16 shrink-0" />
+			<div>
+				<p class="text-sm font-semibold tracking-[0.2em] text-blue-600">
+					SCS · STUDENT COURSE SYSTEM
+				</p>
+				<h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">学生课程系统</h1>
+			</div>
+		</div>
 		<p class="mt-4 max-w-2xl text-base leading-7 text-slate-600">
 			面向学生、教师、管理员与辅导员四类角色的学生课程管理平台。当前处于 Phase
 			0，正在打通前后端基础链路。
