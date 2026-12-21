@@ -1,21 +1,19 @@
-use axum::{Json, Router, routing::get};
-use serde::Serialize;
+use axum::Router;
 
-#[derive(Serialize)]
-pub struct HealthResponse {
-    pub status: &'static str,
-    pub service: &'static str,
-    pub version: &'static str,
-}
+use state::AppState;
 
-pub async fn health_check() -> Json<HealthResponse> {
-    Json(HealthResponse {
-        status: "ok",
-        service: "scs-backend",
-        version: env!("CARGO_PKG_VERSION"),
-    })
-}
+pub mod config;
+pub mod db;
+pub mod error;
+pub mod response;
+pub mod state;
 
-pub fn app() -> Router {
-    Router::new().route("/api/v1/health", get(health_check))
+mod handlers;
+mod middleware;
+mod routes;
+
+pub const API_PREFIX: &str = "/api/v1";
+
+pub fn app(state: AppState) -> Router {
+    routes::router(state)
 }
