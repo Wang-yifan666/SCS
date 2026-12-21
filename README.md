@@ -1,8 +1,7 @@
 # SCS — Student Course System
 
-SCS（Student Course System，学生课程系统）是面向课程设计的学生课程管理平台，包含学生、教师、管理员、辅导员四类角色。后端采用 Rust（Axum + SQLx），Web 客户端采用 SvelteKit；Android 客户端在接口稳定后再启动。
-
-当前处于 Phase 0（项目骨架）：后端提供健康检查接口，Web 提供最小联调页面。
+SCS（Student Course System，学生课程系统）是数据库课程设计的作品。
+包含学生、教师、管理员、辅导员四类角色。后端采用 Rust，Web 客户端采用 SvelteKit。
 
 ## 仓库结构
 
@@ -18,16 +17,6 @@ SCS（Student Course System，学生课程系统）是面向课程设计的学�
 ├── .gitignore
 └── README.md
 ```
-
-`deploy/`、`scripts/`、`android/` 在出现实际内容时再创建，避免空目录。
-
-## 环境要求
-
-- Rust stable（Windows MSVC 工具链）与 Cargo
-- Node.js LTS 与 pnpm
-- Git
-- MySQL 8.x（Phase 1 接入数据库时使用）
-
 ## 本地启动
 
 后端：
@@ -40,7 +29,7 @@ cargo run
 验证：
 
 ```powershell
-curl.exe http://127.0.0.1:8080/api/v1/health
+curl http://127.0.0.1:8080/api/v1/health
 ```
 
 Web：
