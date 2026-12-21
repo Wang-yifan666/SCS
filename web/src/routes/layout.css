@@ -1,1 +1,70 @@
 @import 'tailwindcss';
+
+@theme {
+	--color-midnight: #0b1020;
+	--color-surface: #121a2b;
+	--color-primary: #8ba4ff;
+	--color-accent: #d6b77a;
+	--color-foreground: #e8edf5;
+	--color-muted: #9aa8bd;
+	--color-line: #263247;
+	--color-success: #35c99a;
+	--color-danger: #f28b82;
+	--color-cursor: #ffffff;
+}
+
+:root {
+	color-scheme: dark;
+	--shadow-panel: 0 28px 80px -36px rgb(2 6 18 / 0.9);
+}
+
+html {
+	background-color: var(--color-midnight);
+}
+
+body {
+	min-height: 100vh;
+	margin: 0;
+	background-color: var(--color-midnight);
+	color: var(--color-foreground);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+	background-color: var(--color-primary);
+	color: var(--color-midnight);
+}
+
+.page-grid {
+	background-image:
+		linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+	background-size: 56px 56px;
+	-webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 12%, transparent 78%);
+	mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 12%, transparent 78%);
+	opacity: 0.38;
+}
+
+.page-aura {
+	background-image:
+		radial-gradient(
+			ellipse 55% 50% at 12% 18%,
+			color-mix(in srgb, var(--color-primary) 18%, transparent) 0%,
+			transparent 72%
+		),
+		radial-gradient(
+			ellipse 50% 45% at 88% 82%,
+			color-mix(in srgb, var(--color-accent) 14%, transparent) 0%,
+			transparent 74%
+		);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+	-webkit-text-fill-color: var(--color-foreground);
+	caret-color: var(--color-foreground);
+	box-shadow: 0 0 0 1000px var(--color-midnight) inset;
+	transition: background-color 9999s ease-out;
+}
