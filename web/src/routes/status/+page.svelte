@@ -33,7 +33,7 @@
 			<BrandMark />
 			<a
 				href={resolve('/')}
-				class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight focus-visible:outline-none"
+				class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight focus-visible:outline-none"
 			>
 				<span aria-hidden="true">←</span>
 				返回登录
@@ -41,9 +41,7 @@
 		</header>
 
 		<section class="mt-14 max-w-2xl sm:mt-16">
-			<p class="text-[11px] font-semibold tracking-[0.28em] text-primary uppercase">
-				System status
-			</p>
+			<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">System status</p>
 			<h1 class="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
 				系统状态
 			</h1>
@@ -57,7 +55,7 @@
 				<h2 class="text-sm font-semibold text-muted">后端服务</h2>
 				{#if loading}
 					<div class="mt-4 flex items-center gap-2.5 text-muted">
-						<span class="h-2.5 w-2.5 rounded-full bg-primary motion-safe:animate-pulse"></span>
+						<span class="h-2.5 w-2.5 rounded-full bg-accent motion-safe:animate-pulse"></span>
 						<p>正在检查 /api/v1/health ...</p>
 					</div>
 				{:else if health}

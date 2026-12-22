@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+
+	let { href = '/' }: { href?: '/' | '/dashboard' } = $props();
 </script>
 
 <a
-	href={resolve('/')}
-	class="inline-flex items-center gap-3 rounded-2xl pr-3 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight focus-visible:outline-none"
+	href={resolve(href)}
+	class="inline-flex items-center gap-3 rounded-2xl pr-3 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight focus-visible:outline-none"
 >
 	<span
 		class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface"

@@ -27,16 +27,18 @@
 				aria-hidden="true"
 			></div>
 			<div
-				class="pointer-events-none absolute -bottom-24 -left-28 hidden h-[20rem] w-[20rem] rounded-full border border-primary/15 lg:block"
+				class="pointer-events-none absolute -bottom-24 -left-28 hidden h-[20rem] w-[20rem] rounded-full border border-primary/30 lg:block"
 				aria-hidden="true"
 			></div>
 
 			<header class="relative z-10">
-				<BrandMark />
+				<div class="w-fit" data-blend-cursor-area data-blend-cursor-static>
+					<BrandMark />
+				</div>
 			</header>
 
 			<div class="relative z-10 flex flex-1 flex-col justify-center py-12 sm:py-16 lg:py-10">
-				<div class="max-w-2xl">
+				<div class="max-w-2xl" data-blend-cursor-area>
 					<h1
 						class="text-3xl leading-[1.2] font-semibold tracking-[-0.03em] text-balance text-foreground sm:text-5xl xl:text-6xl"
 					>
@@ -82,5 +84,5 @@
 	</div>
 </main>
 
-<!-- Kept outside isolating wrappers so the cursor can blend with the whole login page. -->
+<!-- Kept outside isolating wrappers so the cursor can blend with the brand and hero copy areas. -->
 <BlendCursor />
