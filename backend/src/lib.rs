@@ -14,6 +14,7 @@ mod routes;
 
 pub const API_PREFIX: &str = "/api/v1";
 
-pub fn app(state: AppState) -> Router {
-    routes::router(state)
+pub fn app(state: AppState) -> Router
+{
+	routes::router(state)
 }
