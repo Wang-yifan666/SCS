@@ -19,7 +19,9 @@ SCS（Student Course System，学生课程系统）是数据库课程设计的�
 ```
 ## 本地启动
 
-后端：
+后端启动前，将根目录的 `.env.example` 复制为 `.env`，填写非 root 的
+`DATABASE_URL` 和随机生成的 `JWT_SECRET`。详见 [认证与审核接口](docs/Phase2-auth.md)。
+正式 SQL 交付前，MySQL 审核写入会返回 503，测试使用内存 Repository。
 
 ```powershell
 cd backend

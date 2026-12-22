@@ -14,6 +14,7 @@ fn test_app() -> Router
 {
 	let config = Config {
 		database_url: UNREACHABLE_DATABASE_URL.to_owned(),
+		jwt_secret: "x".repeat(32),
 		bind_addr: "127.0.0.1:0".parse().expect("valid socket address"),
 		log_level: "info".to_owned(),
 	};

@@ -7,6 +7,12 @@ SCS 最小接口
 POST   /auth/register
 POST   /auth/login
 GET    /users/me
+GET    /admin/registrations
+POST   /admin/registrations/{uid}/approve
+POST   /admin/registrations/{uid}/reject
+以上认证与审核接口详见 Phase2-auth.md。
+
+后续规划
 PATCH  /users/me
 
 管理员

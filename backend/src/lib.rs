@@ -2,6 +2,9 @@ use axum::Router;
 
 use state::AppState;
 
+mod actor;
+mod auth;
+pub mod bootstrap;
 pub mod config;
 pub mod db;
 pub mod error;

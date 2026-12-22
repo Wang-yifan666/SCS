@@ -46,8 +46,9 @@ async fn run(config: Config) -> Result<(), Box<dyn Error>>
 	let bind_addr = config.bind_addr;
 	let pool = db::create_pool(&config.database_url)?;
 	let state = AppState::new(config, pool);
+	// 创建 MySQL 连接池，然后把 config 和 db 一起放进 AppState
 
-	let listener = tokio::net::TcpListener::bind(bind_addr).await?;
+	let listener = tokio::net::TcpListener::bind(bind_addr).await?; // TCP 监听器
 	let local_addr = listener.local_addr()?;
 
 	tracing::info!(
@@ -56,6 +57,6 @@ async fn run(config: Config) -> Result<(), Box<dyn Error>>
 		"SCS backend listening"
 	);
 
-	axum::serve(listener, app(state)).await?;
+	axum::serve(listener, app(state)).await?; // 组装 Axum 应用
 	Ok(())
 }

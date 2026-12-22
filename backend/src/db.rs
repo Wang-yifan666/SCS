@@ -28,6 +28,11 @@ pub fn create_pool(database_url: &str) -> Result<MySqlPool, PoolInitError>
 	}
 
 	let connect_options = MySqlConnectOptions::from_str(database_url).map_err(|_| PoolInitError)?;
+	if connect_options.get_username().is_empty()
+		|| connect_options.get_username().eq_ignore_ascii_case("root")
+	{
+		return Err(PoolInitError);
+	}
 
 	let pool = MySqlPoolOptions::new()
 		.max_connections(MAX_CONNECTIONS)
@@ -66,8 +71,7 @@ impl fmt::Display for PoolInitError
 {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
 	{
-		formatter
-			.write_str("DATABASE_URL is invalid; expected mysql://USER:PASSWORD@HOST:PORT/DATABASE")
+		formatter.write_str("expected mysql://USER:PASSWORD@HOST:PORT/DATABASE with a non-root user")
 	}
 }
 
@@ -87,6 +91,7 @@ mod tests
 	{
 		assert!(create_pool("http://127.0.0.1:3306/test").is_err());
 		assert!(create_pool("not-a-url").is_err());
+		assert!(create_pool("mysql://root@localhost/test").is_err());
 	}
 
 	#[tokio::test]

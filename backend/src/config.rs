@@ -7,12 +7,12 @@ const DEFAULT_LOG_LEVEL: &str = "info";
 
 /// Runtime configuration loaded from environment variables and the `.env` file.
 ///
-/// `DATABASE_URL` is required and may contain credentials, so `Debug` is
-/// implemented manually to keep it out of logs.
+/// Redact both the database credentials and JWT signing secret from logs.
 #[derive(Clone)]
 pub struct Config
 {
 	pub database_url: String,
+	pub jwt_secret: String,
 	pub bind_addr: SocketAddr,
 	pub log_level: String,
 }
@@ -46,6 +46,14 @@ impl Config
 		F: Fn(&str) -> Option<String>,
 	{
 		let database_url = required(&get, "DATABASE_URL")?;
+		let jwt_secret = required(&get, "JWT_SECRET")?;
+		if jwt_secret.len() < 32 || jwt_secret == "replace_with_a_long_random_secret"
+		{
+			return Err(ConfigError::Invalid {
+				name: "JWT_SECRET",
+				reason: "provide a random secret of at least 32 bytes",
+			});
+		}
 
 		let bind_addr = optional(&get, "BIND_ADDR")
 			.unwrap_or_else(|| DEFAULT_BIND_ADDR.to_owned())
@@ -59,6 +67,7 @@ impl Config
 
 		Ok(Self {
 			database_url,
+			jwt_secret,
 			bind_addr,
 			log_level,
 		})
@@ -72,6 +81,7 @@ impl fmt::Debug for Config
 		formatter
 			.debug_struct("Config")
 			.field("database_url", &"<redacted>")
+			.field("jwt_secret", &"<redacted>")
 			.field("bind_addr", &self.bind_addr)
 			.field("log_level", &self.log_level)
 			.finish()
@@ -135,8 +145,26 @@ mod tests
 
 	fn config_from(values: &[(&str, &str)]) -> Result<Config, ConfigError>
 	{
-		let values: HashMap<&str, &str> = values.iter().copied().collect();
+		let mut values: HashMap<&str, &str> = values.iter().copied().collect();
+		values
+			.entry("JWT_SECRET")
+			.or_insert("test-only-secret-for-config-redaction");
 		Config::from_lookup(|key| values.get(key).map(|value| (*value).to_owned()))
+	}
+
+	#[test]
+	fn rejects_missing_or_weak_secrets()
+	{
+		for secret in ["", "short", "replace_with_a_long_random_secret"]
+		{
+			assert!(
+				config_from(&[
+					("DATABASE_URL", "mysql://app@localhost/test"),
+					("JWT_SECRET", secret)
+				])
+				.is_err()
+			);
+		}
 	}
 
 	#[test]
@@ -211,6 +239,7 @@ mod tests
 		let rendered = format!("{config:?}");
 
 		assert!(!rendered.contains("super-secret"));
+		assert!(!rendered.contains("test-only-secret"));
 		assert!(!rendered.contains("mysql://"));
 		assert!(rendered.contains("<redacted>"));
 	}
