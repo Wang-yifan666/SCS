@@ -9,11 +9,9 @@ pub const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(2);
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 pub const MAX_LIFETIME: Duration = Duration::from_secs(30 * 60);
 
-/// Create a lazy MySQL pool.
-///
-/// Only URL parsing happens here. The pool does not open a connection until a
-/// request actually acquires one, so an unreachable database does not prevent
-/// the HTTP server from starting. `/api/v1/ready` reports that state.
+// 创建惰性 mysql 连接池
+//
+// 只进行 URL 解析
 pub fn create_pool(database_url: &str) -> Result<MySqlPool, PoolInitError>
 {
 	let database_url = database_url.trim();
@@ -46,8 +44,7 @@ pub fn create_pool(database_url: &str) -> Result<MySqlPool, PoolInitError>
 	Ok(pool)
 }
 
-/// Safe category for logs; the full SQLx error is not logged so connection
-/// details such as database users cannot leak into application logs.
+// 考虑到安全，不记录完整的 sql 错误
 pub(crate) fn error_kind(error: &sqlx::Error) -> &'static str
 {
 	match error

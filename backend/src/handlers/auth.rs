@@ -1,7 +1,6 @@
 use axum::body::Bytes;
 use axum::extract::rejection::{BytesRejection, JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::{Extension, Json};
 
 use crate::auth::{AuthUser, Decision, Filter, Login, Page, Profile, Register, Session};
@@ -19,10 +18,11 @@ fn input<T, E>(value: Result<T, E>) -> Result<T, AppError>
 pub(crate) async fn register(
 	State(state): State<AppState>,
 	body: Result<Json<Register>, JsonRejection>,
-) -> Result<(StatusCode, Reply<Profile>), AppError>
+) -> Result<Reply<Profile>, AppError>
 {
-	let profile = state.auth.register(input(body)?.0).await?;
-	Ok((StatusCode::CREATED, Json(ApiResponse::success(profile))))
+	Ok(Json(ApiResponse::success(
+		state.auth.register(input(body)?.0).await?,
+	)))
 }
 
 pub(crate) async fn login(

@@ -11,11 +11,35 @@ type Connection = PoolConnection<MySql>;
 type Result<T> = std::result::Result<T, AppError>;
 type Work<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
+/// The database role selected for one authenticated request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DbRole
+{
+	Stu,
+	Tea,
+	Adv,
+	Adm,
+}
+
+impl DbRole
+{
+	fn set_role_statement(self) -> &'static str
+	{
+		match self
+		{
+			Self::Stu => "SET ROLE final_stu",
+			Self::Tea => "SET ROLE final_tea",
+			Self::Adv => "SET ROLE final_adv",
+			Self::Adm => "SET ROLE final_adm",
+		}
+	}
+}
+
 #[async_trait]
 trait Session: Send
 {
 	async fn reset(&mut self) -> Result<()>;
-	async fn bind(&mut self, uid: &str) -> Result<()>;
+	async fn bind(&mut self, uid: &str, role: DbRole) -> Result<()>;
 	fn discard(&mut self);
 }
 
@@ -24,7 +48,8 @@ impl Session for Connection
 {
 	async fn reset(&mut self) -> Result<()>
 	{
-		// Direct grants to the application account only. Never enable a final_* role.
+		// Cleanup uses the application account's direct privileges. It must not
+		// depend on any final_* role still being active.
 		sqlx::query("ROLLBACK").execute(&mut **self).await?;
 		sqlx::query("SET autocommit = 1")
 			.execute(&mut **self)
@@ -51,7 +76,7 @@ impl Session for Connection
 		Ok(())
 	}
 
-	async fn bind(&mut self, uid: &str) -> Result<()>
+	async fn bind(&mut self, uid: &str, role: DbRole) -> Result<()>
 	{
 		// A signed token may belong to an account disabled since issuance.
 		sqlx::query("SELECT uid FROM account WHERE uid=? AND state='ACTIVE'")
@@ -59,6 +84,12 @@ impl Session for Connection
 			.fetch_optional(&mut **self)
 			.await?
 			.ok_or(AppError::Unauthorized)?;
+		// The app account binds one database role for the whole request. The
+		// final_* roles are the only place where the role-specific view,
+		// procedure and base-table privileges live.
+		sqlx::query(role.set_role_statement())
+			.execute(&mut **self)
+			.await?;
 		sqlx::query("CALL sp_set_actor(?)")
 			.bind(uid)
 			.execute(&mut **self)
@@ -100,7 +131,7 @@ impl<C: Session> Drop for Lease<C>
 
 async fn run<C: Session, T: Send>(
 	connection: C,
-	uid: Option<&str>,
+	identity: Option<(&str, DbRole)>,
 	work: impl for<'a> FnOnce(&'a mut C) -> Work<'a, T> + Send,
 ) -> Result<T>
 {
@@ -111,9 +142,9 @@ async fn run<C: Session, T: Send>(
 	let conn = &mut lease.connection;
 	conn.reset().await?;
 	let outcome = async {
-		if let Some(uid) = uid
+		if let Some((uid, role)) = identity
 		{
-			conn.bind(uid).await?;
+			conn.bind(uid, role).await?;
 		}
 		work(conn).await
 	}
@@ -127,10 +158,11 @@ async fn run<C: Session, T: Send>(
 pub(crate) async fn with_actor<T: Send>(
 	pool: &MySqlPool,
 	uid: &str,
+	role: DbRole,
 	work: impl for<'a> FnOnce(&'a mut Connection) -> Work<'a, T> + Send,
 ) -> Result<T>
 {
-	run(pool.acquire().await?, Some(uid), work).await
+	run(pool.acquire().await?, Some((uid, role)), work).await
 }
 
 pub(crate) async fn anonymous<T: Send>(
@@ -140,6 +172,7 @@ pub(crate) async fn anonymous<T: Send>(
 {
 	run(pool.acquire().await?, None, work).await
 }
+
 
 #[cfg(test)]
 mod tests;

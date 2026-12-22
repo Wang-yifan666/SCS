@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -32,23 +32,18 @@ fn active(rows: &BTreeMap<String, Record>, uid: &str, role: Role) -> Result<Prof
 #[async_trait]
 impl Accounts for MockAccounts
 {
-	async fn insert_pending(&self, p: &Profile, hash: String) -> Result<()>
+	async fn activate(&self, uid: &str, hash: String) -> Result<Profile>
 	{
-		use std::collections::btree_map::Entry;
 		let mut rows = self.0.lock().unwrap();
-		let Entry::Vacant(entry) = rows.entry(p.uid.clone())
-		else
+		let target = rows.get_mut(uid).ok_or(AppError::AccountNotFound)?;
+		if target.account.profile.kind == Role::Adm
+			|| target.account.profile.state != Status::Pending
+			|| target.account.password_hash.is_some()
 		{
-			return Err(AppError::DuplicateUid);
-		};
-		entry.insert(Record {
-			account: Account {
-				profile: p.clone(),
-				password_hash: Some(hash),
-			},
-			audit: None,
-		});
-		Ok(())
+			return Err(AppError::AccountNotActivatable);
+		}
+		target.account.password_hash = Some(hash);
+		Ok(target.account.profile.clone())
 	}
 
 	async fn credentials(&self, uid: &str) -> Result<Option<Account>>
@@ -70,6 +65,9 @@ impl Accounts for MockAccounts
 		active(&rows, &admin.0.uid, Role::Adm)?;
 		let matches = rows.values().map(|r| &r.account.profile).filter(|p| {
 			p.state == Status::Pending
+				&& rows
+					.get(&p.uid)
+					.is_some_and(|r| r.account.password_hash.is_some())
 				&& p.kind != Role::Adm
 				&& f.kind.is_none_or(|k| k == p.kind)
 				&& f.q
@@ -96,26 +94,33 @@ impl Accounts for MockAccounts
 		let mut rows = self.0.lock().unwrap();
 		active(&rows, &admin.0.uid, Role::Adm)?;
 		let target = rows.get_mut(uid).ok_or(AppError::NotFound)?;
-		let profile = &mut target.account.profile;
-		if profile.state != Status::Pending
+		if target.account.profile.state != Status::Pending
 		{
 			return Err(AppError::AlreadyReviewed);
 		}
-		if profile.kind == Role::Adm || admin.0.uid == "no_rights"
+		if target.account.profile.kind == Role::Adm
 		{
 			return Err(AppError::Forbidden);
 		}
-		profile.state = match decision
+		if target.account.password_hash.is_none()
 		{
-			Decision::Approve if profile.kind == Role::Stu =>
-			{
-				return Err(AppError::StudentIncomplete);
-			}
+			return Err(AppError::PasswordNotSet);
+		}
+		if matches!(decision, Decision::Approve) && target.account.profile.kind == Role::Stu
+		{
+			return Err(AppError::StudentIncomplete);
+		}
+		if admin.0.uid == "no_rights"
+		{
+			return Err(AppError::Forbidden);
+		}
+		target.account.profile.state = match decision
+		{
 			Decision::Approve => Status::Active,
 			Decision::Reject => Status::Rejected,
 		};
 		target.audit = Some((admin.0.uid.clone(), SystemTime::now()));
-		Ok(profile.clone())
+		Ok(target.account.profile.clone())
 	}
 }
 
@@ -154,7 +159,13 @@ impl Client
 		}
 	}
 
-	fn seed(&self, uid: &str, kind: Role, status: Status) -> String
+	fn seed_account(
+		&self,
+		uid: &str,
+		kind: Role,
+		status: Status,
+		password_hash: Option<String>,
+	) -> String
 	{
 		let profile = Profile {
 			uid: uid.into(),
@@ -170,12 +181,22 @@ impl Client
 			Record {
 				account: Account {
 					profile,
-					password_hash: None,
+					password_hash,
 				},
 				audit: None,
 			},
 		);
 		token
+	}
+
+	fn seed(&self, uid: &str, kind: Role, status: Status) -> String
+	{
+		self.seed_account(uid, kind, status, Some("seed-hash".into()))
+	}
+
+	fn seed_unactivated(&self, uid: &str, kind: Role, status: Status) -> String
+	{
+		self.seed_account(uid, kind, status, None)
 	}
 
 	async fn request(&self, method: &str, path: &str, token: &str, body: Value) -> (u16, Value)
@@ -225,7 +246,7 @@ impl Client
 
 fn registration(uid: &str) -> Value
 {
-	json!({"uid":uid,"password":PASSWORD,"kind":"TEA","full_name":"王老师","phone":"+8613800000000","email":"a@example.org"})
+	json!({"uid":uid,"password":PASSWORD})
 }
 
 fn login(uid: &str) -> Value
@@ -234,58 +255,86 @@ fn login(uid: &str) -> Value
 }
 
 #[tokio::test]
-async fn mysql_review_stays_closed_without_procedure_contract()
+async fn registration_only_activates_existing_pending_accounts()
 {
 	let c = Client::new();
-	c.seed("a", Role::Adm, Status::Active);
-	let admin = AuthUser(c.db.active("a", Role::Adm).await.unwrap());
-	let repo = mysql::MySqlAccounts(create_pool("mysql://test@localhost:1/test").unwrap());
-	for decision in [Decision::Approve, Decision::Reject]
-	{
-		assert!(matches!(
-			repo.review(&admin, "pending", decision).await,
-			Err(AppError::AuditUnavailable)
-		));
-	}
-}
+	c.seed_unactivated("pending", Role::Tea, Status::Pending);
+	c.seed("with_hash", Role::Tea, Status::Pending);
+	c.seed("active", Role::Tea, Status::Active);
+	c.seed("admin", Role::Adm, Status::Pending);
+	c.seed("rejected", Role::Tea, Status::Rejected);
 
-#[tokio::test]
-async fn registration_rejects_invalid_fields_and_privilege_injection()
-{
-	let client = Client::new();
-	for (key, val) in [
-		("kind", "ADM"),
-		("kind", "ABC"),
-		("password", "short"),
-		("password", &"p".repeat(129)),
-		("uid", "123456789012345678901"),
-		("uid", "a/b"),
-		("uid", ""),
-		("phone", "abc"),
-		("email", "bad@"),
-		("full_name", " "),
-		("state", "ACTIVE"),
+	for input in [
+		json!({"uid":"", "password":PASSWORD}),
+		json!({"uid":"a/b", "password":PASSWORD}),
+		json!({"uid":"pending", "password":"short"}),
+		json!({"uid":"pending", "password":"        "}),
+		json!({"uid":"pending", "password":"p".repeat(129)}),
 	]
 	{
-		let mut input = registration("test");
-		input[key] = json!(val);
-		assert_eq!(client.post(REGISTER, input).await.0, 400);
+		assert_eq!(c.post(REGISTER, input).await.0, 400);
 	}
-	assert!(client.db.0.lock().unwrap().is_empty());
+	for (key, value) in [
+		("kind", json!("TEA")),
+		("full_name", json!("王老师")),
+		("phone", json!("+8613800000000")),
+		("email", json!("a@example.org")),
+		("state", json!("ACTIVE")),
+		("password_hash", json!("injected")),
+	]
+	{
+		let mut input = registration("pending");
+		input[key] = value;
+		assert_eq!(c.post(REGISTER, input).await.0, 400);
+	}
+
+	let missing = c.post(REGISTER, registration("missing")).await;
+	assert_eq!(missing.0, 404);
+	assert_eq!(missing.1["code"], "ACCOUNT_NOT_FOUND");
+	for uid in ["with_hash", "active", "admin", "rejected"]
+	{
+		let response = c.post(REGISTER, registration(uid)).await;
+		assert_eq!(response.0, 409);
+		assert_eq!(response.1["code"], "ACCOUNT_NOT_ACTIVATABLE");
+	}
+	{
+		let rows = c.db.0.lock().unwrap();
+		assert_eq!(rows.len(), 5);
+		assert!(rows["pending"].account.password_hash.is_none());
+	}
+
+	let (status, body) = c.post(REGISTER, registration("pending")).await;
+	assert_eq!(status, 200);
+	assert_eq!(body["data"]["uid"], "pending");
+	assert_eq!(body["data"]["state"], "PENDING");
+	assert!(body["data"].get("access_token").is_none());
+	let rows = c.db.0.lock().unwrap();
+	assert!(
+		rows["pending"]
+			.account
+			.password_hash
+			.as_ref()
+			.is_some_and(|h| h.starts_with("$argon2id$"))
+	);
+	assert!(rows["pending"].audit.is_none());
 }
 
 #[tokio::test]
-async fn concurrent_and_repeated_registration()
+async fn concurrent_and_repeated_activation()
 {
 	let c = Client::new();
+	c.seed_unactivated("t", Role::Tea, Status::Pending);
 	let (a, b) = tokio::join!(
 		c.post(REGISTER, registration("t")),
-		c.post(REGISTER, registration("t"))
+		c.post(
+			REGISTER,
+			json!({"uid":"t","password":"another-valid-password"})
+		)
 	);
 	let mut statuses = [a.0, b.0];
 	statuses.sort();
-	assert_eq!(statuses, [201, 409]);
-	let success = if a.0 == 201
+	assert_eq!(statuses, [200, 409]);
+	let success = if a.0 == 200
 	{
 		a
 	}
@@ -295,10 +344,9 @@ async fn concurrent_and_repeated_registration()
 	};
 	assert_eq!(success.1["data"]["state"], "PENDING");
 	assert!(success.1["data"].get("access_token").is_none());
-	assert_eq!(
-		c.post(REGISTER, registration("t")).await.1["code"],
-		"UID_EXISTS"
-	);
+	let repeated = c.post(REGISTER, registration("t")).await;
+	assert_eq!(repeated.0, 409);
+	assert_eq!(repeated.1["code"], "ACCOUNT_NOT_ACTIVATABLE");
 	let rows = c.db.0.lock().unwrap();
 	assert_eq!(rows.len(), 1);
 	assert!(rows["t"].audit.is_none());
@@ -330,7 +378,8 @@ async fn lifecycle_password_states_and_revocation()
 	assert_eq!(c.post(LOGIN, login("a")).await, invalid);
 	for uid in ["yes", "no"]
 	{
-		assert_eq!(c.post(REGISTER, registration(uid)).await.0, 201);
+		c.seed_unactivated(uid, Role::Tea, Status::Pending);
+		assert_eq!(c.post(REGISTER, registration(uid)).await.0, 200);
 		assert_eq!(
 			c.post(LOGIN, json!({"uid":uid,"password":"incorrect"}))
 				.await,
@@ -383,7 +432,7 @@ async fn lifecycle_password_states_and_revocation()
 }
 
 #[tokio::test]
-async fn registration_pool_is_filtered_sorted_and_bounded()
+async fn pending_pool_is_filtered_sorted_and_bounded()
 {
 	let c = Client::new();
 	let admin = c.seed("a", Role::Adm, Status::Active);
@@ -391,6 +440,7 @@ async fn registration_pool_is_filtered_sorted_and_bounded()
 	c.seed("t", Role::Tea, Status::Pending);
 	c.seed("s", Role::Stu, Status::Pending);
 	c.seed("x", Role::Tea, Status::Rejected);
+	c.seed_unactivated("u", Role::Tea, Status::Pending);
 	let (status, data) = c
 		.get(
 			"/admin/registrations?kind=TEA&page=2&page_size=1&q=%E7%8E%8B",
@@ -458,6 +508,154 @@ async fn review_is_authorized_atomic_and_once_only()
 	};
 	assert_eq!(rows["v"].account.profile.state, expected);
 	assert_eq!(rows["v"].audit.as_ref().unwrap().0, reviewer);
+}
+
+#[tokio::test]
+async fn review_requires_password_and_rejects_admin_targets()
+{
+	let c = Client::new();
+	let admin = c.seed("a", Role::Adm, Status::Active);
+	c.seed_unactivated("u", Role::Tea, Status::Pending);
+	c.seed("adm", Role::Adm, Status::Pending);
+	let u = c.review("u", "approve", &admin).await;
+	assert_eq!(u.0, 409);
+	assert_eq!(u.1["code"], "PASSWORD_NOT_SET");
+	let adm = c.review("adm", "approve", &admin).await;
+	assert_eq!(adm.0, 403);
+	assert_eq!(adm.1["code"], "FORBIDDEN");
+}
+
+#[tokio::test]
+#[ignore = "requires isolated MySQL schema scs_phase2_test with the final sample data and an app account"]
+async fn mysql_registration_activation_and_audit_flow()
+{
+	use crate::actor::{DbRole, with_actor};
+
+	let url = std::env::var("SCS_TEST_DATABASE_URL").unwrap();
+	let pool = create_pool(&url).unwrap();
+	let service = AuthService::new(
+		Arc::new(mysql::MySqlAccounts(pool.clone())),
+		&"m".repeat(32),
+	);
+
+	const ADMIN_PASSWORD: &str = "Admin-pass-2026";
+	let hash = password::hash(ADMIN_PASSWORD.to_owned()).await.unwrap();
+	sqlx::query("UPDATE account SET password_hash=? WHERE uid='A01'")
+		.bind(hash)
+		.execute(&pool)
+		.await
+		.unwrap();
+	let admin_session = service
+		.login(Login {
+			uid: "A01".into(),
+			password: ADMIN_PASSWORD.into(),
+		})
+		.await
+		.unwrap();
+	let admin = service
+		.authenticate(&admin_session.access_token)
+		.await
+		.unwrap();
+
+	let suffix = SystemTime::now()
+		.duration_since(UNIX_EPOCH)
+		.unwrap()
+		.as_nanos()
+		% 1_000_000_000_000;
+	let tea_uid = format!("T{suffix}");
+	let student_uid = format!("S{suffix}");
+	let inactive_uid = format!("U{suffix}");
+	for (uid, kind, class) in [
+		(tea_uid.clone(), "TEA", None),
+		(student_uid.clone(), "STU", Some("C1")),
+		(inactive_uid.clone(), "STU", Some("C1")),
+	]
+	{
+		with_actor(&pool, "A01", DbRole::Adm, move |conn| {
+			Box::pin(async move {
+				sqlx::query("CALL sp_person('ADD', ?, ?, ?, ?)")
+					.bind(uid.as_str())
+					.bind(kind)
+					.bind("测试用户")
+					.bind(class)
+					.execute(&mut **conn)
+					.await?;
+				Ok(())
+			})
+		})
+		.await
+		.unwrap();
+	}
+
+	const USER_PASSWORD: &str = "User-pass-2026";
+	for uid in [&tea_uid, &student_uid]
+	{
+		service
+			.register(Register {
+				uid: uid.clone(),
+				password: USER_PASSWORD.into(),
+			})
+			.await
+			.unwrap();
+	}
+
+	let page = service
+		.pending(
+			&admin,
+			Filter {
+				page: 1,
+				page_size: 100,
+				kind: None,
+				q: Some(suffix.to_string()),
+			},
+		)
+		.await
+		.unwrap();
+	assert_eq!(page.total, 2);
+	assert!(matches!(
+		service
+			.review(&admin, &inactive_uid, Decision::Approve)
+			.await,
+		Err(AppError::PasswordNotSet)
+	));
+	let state: String = sqlx::query_scalar("SELECT state FROM account WHERE uid=?")
+		.bind(&inactive_uid)
+		.fetch_one(&pool)
+		.await
+		.unwrap();
+	assert_eq!(state, "PENDING");
+	assert_eq!(
+		service
+			.review(&admin, &tea_uid, Decision::Approve)
+			.await
+			.unwrap()
+			.state,
+		Status::Active
+	);
+	assert_eq!(
+		service
+			.review(&admin, &student_uid, Decision::Approve)
+			.await
+			.unwrap()
+			.state,
+		Status::Active
+	);
+	assert!(matches!(
+		service.review(&admin, &tea_uid, Decision::Approve).await,
+		Err(AppError::AlreadyReviewed)
+	));
+	for uid in [&tea_uid, &student_uid]
+	{
+		let session = service
+			.login(Login {
+				uid: uid.clone(),
+				password: USER_PASSWORD.into(),
+			})
+			.await
+			.unwrap();
+		assert_eq!(session.user.state, Status::Active);
+	}
+	pool.close().await;
 }
 
 #[tokio::test]

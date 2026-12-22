@@ -2,41 +2,14 @@ use sqlx::{MySqlPool, Row, mysql::MySqlRow};
 
 use super::*;
 use crate::actor;
+use crate::error::from_database;
 
 pub(crate) struct MySqlAccounts(pub(crate) MySqlPool);
 
-impl Role
-{
-	fn code(self) -> &'static str
-	{
-		match self
-		{
-			Self::Adm => "ADM",
-			Self::Stu => "STU",
-			Self::Adv => "ADV",
-			Self::Tea => "TEA",
-		}
-	}
-}
-
 fn profile(row: &MySqlRow) -> Result<Profile>
 {
-	let kind = match row.try_get::<&str, _>("kind")?
-	{
-		"ADM" => Role::Adm,
-		"TEA" => Role::Tea,
-		"ADV" => Role::Adv,
-		"STU" => Role::Stu,
-		_ => return Err(AppError::Unauthorized),
-	};
-	let state = match row.try_get::<&str, _>("state")?
-	{
-		"ACTIVE" => Status::Active,
-		"PENDING" => Status::Pending,
-		"REJECTED" => Status::Rejected,
-		"DISABLED" => Status::Disabled,
-		_ => return Err(AppError::Unauthorized),
-	};
+	let kind = Role::from_code(row.try_get::<&str, _>("kind")?).ok_or(AppError::Unauthorized)?;
+	let state = Status::from_code(row.try_get::<&str, _>("state")?).ok_or(AppError::Unauthorized)?;
 	Ok(Profile {
 		uid: row.try_get("uid")?,
 		full_name: row.try_get("full_name")?,
@@ -50,50 +23,31 @@ fn profile(row: &MySqlRow) -> Result<Profile>
 #[async_trait]
 impl Accounts for MySqlAccounts
 {
-	async fn insert_pending(&self, p: &Profile, hash: String) -> Result<()>
+	async fn activate(&self, uid: &str, hash: String) -> Result<Profile>
 	{
-		let p = p.clone();
+		let uid = uid.to_owned();
 		actor::anonymous(&self.0, move |conn| {
 			Box::pin(async move {
 				let result = sqlx::query(
-					"INSERT INTO account
-                (uid,password_hash,full_name,kind,state,phone,email,reviewer,reviewed_at)
-                VALUES (?,?,?,?,'PENDING',?,?,NULL,NULL)",
+					"UPDATE account SET password_hash=?
+                    WHERE uid=? AND kind<>'ADM' AND state='PENDING' AND password_hash IS NULL",
 				)
-				.bind(&p.uid)
 				.bind(hash)
-				.bind(p.full_name)
-				.bind(p.kind.code())
-				.bind(p.phone)
-				.bind(p.email)
+				.bind(&uid)
 				.execute(&mut **conn)
-				.await;
-				match result
+				.await?;
+				if result.rows_affected() != 1
 				{
-					Ok(result) if result.rows_affected() == 1 => Ok(()),
-					Ok(_) => Err(AppError::Internal),
-					Err(sqlx::Error::Database(e)) if e.is_unique_violation() =>
-					{
-						// The primary key arbitrates races. Check only after a duplicate error,
-						// in case the final DDL also has unique contact indexes.
-						let existing: Option<String> =
-							sqlx::query_scalar("SELECT uid FROM account WHERE uid=?")
-								.bind(p.uid)
-								.fetch_optional(&mut **conn)
-								.await?;
-						Err(
-							if existing.is_some()
-							{
-								AppError::DuplicateUid
-							}
-							else
-							{
-								AppError::InvalidInput
-							},
-						)
-					}
-					Err(error) => Err(error.into()),
+					return Err(AppError::AccountNotActivatable);
 				}
+				let row = sqlx::query(
+					"SELECT uid,full_name,kind,state,phone,email FROM account WHERE uid=?",
+				)
+				.bind(&uid)
+				.fetch_optional(&mut **conn)
+				.await?
+				.ok_or(AppError::AccountNotFound)?;
+				profile(&row)
 			})
 		})
 		.await
@@ -124,7 +78,7 @@ impl Accounts for MySqlAccounts
 
 	async fn active(&self, uid: &str, role: Role) -> Result<Profile>
 	{
-		actor::with_actor(&self.0, uid, move |conn| {
+		actor::with_actor(&self.0, uid, role.db_role(), move |conn| {
 			Box::pin(async move {
 				let row = sqlx::query(
 					"SELECT a.uid,a.full_name,a.kind,a.state,a.phone,a.email
@@ -142,14 +96,15 @@ impl Accounts for MySqlAccounts
 
 	async fn pending(&self, admin: &AuthUser, filter: Filter) -> Result<Page>
 	{
-		actor::with_actor(&self.0, &admin.0.uid, move |conn| {
+		actor::with_actor(&self.0, &admin.0.uid, admin.0.kind.db_role(), move |conn| {
 			Box::pin(async move {
 				// One snapshot, including out-of-range pages. The actor join gates the
 				// entire result (even the count) on a still-active administrator.
 				let rows = sqlx::query(
 					"WITH pending AS (
                     SELECT uid,full_name,kind,state,phone,email FROM account
-                    WHERE state='PENDING' AND kind IN ('TEA','ADV','STU')
+                    WHERE state='PENDING' AND password_hash IS NOT NULL
+                    AND kind IN ('TEA','ADV','STU')
                     AND (? IS NULL OR kind=?) AND (LOCATE(?,uid)>0 OR LOCATE(?,full_name)>0)
                 ), slice AS (SELECT * FROM pending ORDER BY uid LIMIT ? OFFSET ?)
                 SELECT s.*, (SELECT COUNT(*) FROM pending) AS total
@@ -186,10 +141,65 @@ impl Accounts for MySqlAccounts
 		.await
 	}
 
-	async fn review(&self, _admin: &AuthUser, _uid: &str, _decision: Decision) -> Result<Profile>
+	async fn review(&self, admin: &AuthUser, uid: &str, decision: Decision) -> Result<Profile>
 	{
-		// No audited procedure body, GRANTs, transaction contract or student
-		// enrollment workflow in this checkout. Never bypass them with UPDATE.
-		Err(AppError::AuditUnavailable)
+		// 不应该直接修改数据库，应该正规流程
+		let uid = uid.to_owned();
+		actor::with_actor(&self.0, &admin.0.uid, admin.0.kind.db_role(), move |conn| {
+			Box::pin(async move {
+				let row = sqlx::query(
+					"SELECT uid,full_name,kind,state,phone,email,password_hash
+                    FROM account WHERE uid=?",
+				)
+				.bind(&uid)
+				.fetch_optional(&mut **conn)
+				.await?
+				.ok_or(AppError::NotFound)?;
+				let target = profile(&row)?;
+				if target.state != Status::Pending
+				{
+					return Err(AppError::AlreadyReviewed);
+				}
+				if target.kind == Role::Adm
+				{
+					return Err(AppError::Forbidden);
+				}
+				if row.try_get::<Option<String>, _>("password_hash")?.is_none()
+				{
+					return Err(AppError::PasswordNotSet);
+				}
+				if target.kind == Role::Stu
+				{
+					let cid: Option<String> = sqlx::query_scalar::<_, Option<String>>(
+						"SELECT cid FROM v_people WHERE uid=?",
+					)
+					.bind(&uid)
+					.fetch_optional(&mut **conn)
+					.await?
+					.flatten();
+					if cid.is_none()
+					{
+						return Err(AppError::StudentIncomplete);
+					}
+				}
+				if let Err(error) = sqlx::query("CALL sp_audit(?, ?)")
+					.bind(&uid)
+					.bind(matches!(decision, Decision::Approve))
+					.execute(&mut **conn)
+					.await
+				{
+					return Err(from_database(error));
+				}
+				let row = sqlx::query(
+					"SELECT uid,full_name,kind,state,phone,email FROM account WHERE uid=?",
+				)
+				.bind(&uid)
+				.fetch_optional(&mut **conn)
+				.await?
+				.ok_or(AppError::NotFound)?;
+				profile(&row)
+			})
+		})
+		.await
 	}
 }

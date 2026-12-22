@@ -8,6 +8,7 @@ use super::*;
 struct Physical
 {
 	uid: Option<String>,
+	role: Option<DbRole>,
 	expired: bool,
 	grade_reason: Option<String>,
 	fail_reset: bool,
@@ -65,10 +66,12 @@ impl Session for Checkout
 		*self.physical = Physical::default();
 		Ok(())
 	}
-	async fn bind(&mut self, uid: &str) -> Result<()>
+	async fn bind(&mut self, uid: &str, role: DbRole) -> Result<()>
 	{
 		assert!(self.physical.uid.is_none());
+		assert!(self.physical.role.is_none());
 		self.physical.uid = Some(uid.to_owned());
+		self.physical.role = Some(role);
 		if uid == "bind_error"
 		{
 			return Err(AppError::DatabaseUnavailable);
@@ -85,14 +88,19 @@ impl Session for Checkout
 async fn binding_failure_cleans_partial_session()
 {
 	let pool = OneConnection::default();
-	let result = run(pool.acquire().await, Some("bind_error"), |_| {
-		Box::pin(async {
-			panic!("work must not run after a failed binding");
-		})
-	})
+	let result = run(
+		pool.acquire().await,
+		Some(("bind_error", DbRole::Stu)),
+		|_| {
+			Box::pin(async {
+				panic!("work must not run after a failed binding");
+			})
+		},
+	)
 	.await;
 	assert_eq!(result, Err::<(), _>(AppError::DatabaseUnavailable));
-	assert!(pool.acquire().await.physical.uid.is_none());
+	let c = pool.acquire().await;
+	assert!(c.physical.uid.is_none() && c.physical.role.is_none());
 }
 
 #[tokio::test]
@@ -101,9 +109,18 @@ async fn reuse_after_success_and_failure()
 	let pool = OneConnection::default();
 	for uid in ["A", "B"]
 	{
-		let result = run(pool.acquire().await, Some(uid), move |c| {
+		let role = if uid == "A"
+		{
+			DbRole::Stu
+		}
+		else
+		{
+			DbRole::Tea
+		};
+		let result = run(pool.acquire().await, Some((uid, role)), move |c| {
 			Box::pin(async move {
 				assert_eq!(c.physical.current()?, uid);
+				assert_eq!(c.physical.role, Some(role));
 				assert!(c.physical.grade_reason.is_none());
 				c.physical.grade_reason = Some("sensitive".into());
 				if uid == "B"
@@ -117,7 +134,11 @@ async fn reuse_after_success_and_failure()
 		assert_eq!(result.is_ok(), uid == "A");
 		assert!(!pool.discarded.load(Ordering::SeqCst));
 		let c = pool.acquire().await;
-		assert!(c.physical.uid.is_none() && c.physical.grade_reason.is_none());
+		assert!(
+			c.physical.uid.is_none()
+				&& c.physical.role.is_none()
+				&& c.physical.grade_reason.is_none()
+		);
 	}
 }
 
@@ -125,7 +146,7 @@ async fn reuse_after_success_and_failure()
 async fn expiry_denies_access()
 {
 	let pool = OneConnection::default();
-	let result = run(pool.acquire().await, Some("A"), |c| {
+	let result = run(pool.acquire().await, Some(("A", DbRole::Stu)), |c| {
 		Box::pin(async move {
 			c.physical.expired = true;
 			c.physical.current().map(|_| ())
@@ -141,7 +162,7 @@ async fn cancellation_and_cleanup_failure_discard_the_connection()
 	let pool = OneConnection::default();
 	let timed = tokio::time::timeout(
 		std::time::Duration::from_millis(10),
-		run::<_, ()>(pool.acquire().await, Some("A"), |_| {
+		run::<_, ()>(pool.acquire().await, Some(("A", DbRole::Stu)), |_| {
 			Box::pin(std::future::pending())
 		}),
 	)
@@ -149,8 +170,8 @@ async fn cancellation_and_cleanup_failure_discard_the_connection()
 	assert!(timed.is_err());
 	assert!(pool.discarded.load(Ordering::SeqCst));
 	let c = pool.acquire().await;
-	assert!(c.physical.uid.is_none());
-	let result = run(c, Some("B"), |c| {
+	assert!(c.physical.uid.is_none() && c.physical.role.is_none());
+	let result = run(c, Some(("B", DbRole::Tea)), |c| {
 		Box::pin(async move {
 			c.physical.fail_reset = true;
 			Ok(())
@@ -162,10 +183,11 @@ async fn cancellation_and_cleanup_failure_discard_the_connection()
 	assert!(pool.acquire().await.physical.uid.is_none());
 }
 
-// Requires a disposable MySQL 8 schema with the real identity procedure and
-// two distinct ACTIVE fixtures. Never fall back to the application URL.
+// Requires a disposable MySQL 8 schema with the real identity procedure, the
+// final_* roles and two distinct ACTIVE student fixtures. Never fall back to
+// the application URL.
 #[tokio::test]
-#[ignore = "requires isolated MySQL schema scs_phase2_test and two ACTIVE fixtures"]
+#[ignore = "requires isolated MySQL schema scs_phase2_test and two ACTIVE student fixtures"]
 async fn mysql_actor_isolation()
 {
 	use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
@@ -182,8 +204,12 @@ async fn mysql_actor_isolation()
 		.connect_with(opts)
 		.await
 		.unwrap();
-	let id: u64 = with_actor(&pool, &a, |c| {
+	let id: u64 = with_actor(&pool, &a, DbRole::Stu, |c| {
 		Box::pin(async move {
+			let active_role: String = sqlx::query_scalar("SELECT CAST(CURRENT_ROLE() AS CHAR)")
+				.fetch_one(&mut **c)
+				.await?;
+			assert!(active_role.contains("final_stu"), "{active_role}");
 			sqlx::query("SET @grade_reason = ?")
 				.bind("private")
 				.execute(&mut **c)
@@ -196,17 +222,19 @@ async fn mysql_actor_isolation()
 	.await
 	.unwrap();
 	let check_clean = || async {
-		let (conn_id, actor, reason): (u64, Option<String>, Option<String>) = sqlx::query_as(
-			"SELECT CONNECTION_ID(), (SELECT uid FROM v_me), CAST(@grade_reason AS CHAR)",
-		)
-		.fetch_one(&pool)
-		.await
-		.unwrap();
+		let (conn_id, actor, role, reason): (u64, Option<String>, String, Option<String>) =
+			sqlx::query_as(
+				"SELECT CONNECTION_ID(), (SELECT uid FROM v_me), CAST(CURRENT_ROLE() AS CHAR), CAST(@grade_reason AS CHAR)",
+			)
+			.fetch_one(&pool)
+			.await
+			.unwrap();
 		assert_eq!(conn_id, id);
+		assert_eq!(role, "NONE");
 		assert!(actor.is_none() && reason.is_none());
 	};
 	check_clean().await;
-	let failed = with_actor(&pool, &b, |c| {
+	let failed = with_actor(&pool, &b, DbRole::Stu, |c| {
 		Box::pin(async move {
 			sqlx::query("SELECT * FROM intentionally_missing_scs_test_table")
 				.execute(&mut **c)
@@ -218,7 +246,7 @@ async fn mysql_actor_isolation()
 	assert_eq!(failed, Err(AppError::DatabaseUnavailable));
 	check_clean().await;
 	let (tx, rx) = tokio::sync::oneshot::channel();
-	let waiting = with_actor::<()>(&pool, &a, move |_| {
+	let waiting = with_actor::<()>(&pool, &a, DbRole::Stu, move |_| {
 		Box::pin(async move {
 			tx.send(()).unwrap();
 			std::future::pending().await

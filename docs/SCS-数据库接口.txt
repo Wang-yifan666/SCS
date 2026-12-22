@@ -4,7 +4,7 @@ SCS 数据库接口
 依据与范围
 ----------
 
-本文件按《学业过程管理系统最终版.sql》及《数据库课设(1).doc》编写，作为后端
+本文件按《学业过程管理系统最终版.sql》及《数据库课设(2).doc》编写，作为后端
 访问数据库的接口约定。早期基于 users、students、grades 的最小契约不再使用。
 
 - 数据库：MySQL 8.0.16 及以上，库名 study_final，字符集 utf8mb4，排序规则
@@ -13,8 +13,9 @@ SCS 数据库接口
 - Web 登录认证在 Rust 应用层完成；后端调用本文件列出的视图和存储过程。
 - 数据库包含 14 张业务表、1 张身份辅助表 app_session、24 个视图、13 个存储
   过程和 9 个触发器。
-- 数据库角色为 final_stu、final_tea、final_adv、final_adm，用于数据库侧按
-  角色授权；后端不以这些角色切换身份，而是使用自己的应用账号。
+- 数据库角色为 final_stu、final_tea、final_adv、final_adm。每条受保护请求在
+  同一条连接上按账号 kind 激活一个 final_* 角色，再调用 sp_set_actor(uid)；
+  请求结束后清除身份并恢复 SET ROLE NONE。具体规则见“身份绑定与调用约定”。
 - SQL 中的 test_result 表和 B 部分业务测试属于课程实验脚本，不属于后端业务
   接口。
 
@@ -28,11 +29,15 @@ SCS 数据库接口
 - account.kind 取值：STU 学生、TEA 教师、ADV 辅导员、ADM 管理员。
 - account.state 取值：PENDING、ACTIVE、REJECTED、DISABLED；只有 ACTIVE 账户
   可以登录并操作业务。
-- 登录时后端直接读取 account，按 uid 查找账号，检查状态和密码哈希，然后为
-  当前数据库连接调用 sp_set_actor(uid) 绑定身份。
-- 注册时后端直接向 account 写入待审记录和 password_hash；管理员审核通过
-  sp_audit，之后账户才变为 ACTIVE。
-- 修改密码时后端直接更新 account.password_hash。
+- 登录时后端直接读取 account，按 uid 查找账号，检查状态并验证密码哈希；成
+  功后由 JWT 表示登录态。每次受保护请求都重新查询账号，并在业务连接上切换
+  final_* 角色、调用 sp_set_actor(uid)。
+- 管理员通过 sp_person 建立人员账号（学生同时建立 student 学籍并指定行政班），
+  新账号默认 PENDING、password_hash 为 NULL。
+- 用户通过首次设密接口为已有的 PENDING 账号写入 password_hash；该操作不改
+  变 state，也不签发令牌。
+- 管理员通过 sp_audit 审核，账户一次性从 PENDING 变为 ACTIVE 或 REJECTED。
+- 后续修改密码时后端直接更新 account.password_hash。
 - 登录态和凭证签发由 Rust 应用层负责；数据库接口只使用已认证的 uid 绑定
   连接身份。
 
@@ -161,18 +166,23 @@ au_score     修改成绩后自动写入 grade_log
 身份绑定与调用约定
 ------------------
 
-后端使用一个应用数据库账号，因此不能依赖 MySQL 的 CURRENT_USER 识别 Web
-用户。身份由 app_session 和 sp_set_actor 传递，调用规则如下：
+后端使用一个应用数据库账号，但每条业务连接仍要同时设置数据库角色和绑定身份。
+不能依赖 MySQL 的 CURRENT_USER 或只靠 app_session 识别 Web 用户。角色和身份
+在同一物理连接上传递，调用规则如下：
 
 1. 后端必须从 SQLx 连接池取出同一条物理连接，在本次请求内一直使用它。
-2. 登录成功后，在该连接上调用 sp_set_actor(uid)；随后在同一连接上查询视图
-   或调用存储过程。
+2. 需要按角色访问数据库的操作，先在连接上执行 SET ROLE final_stu|final_tea|
+   final_adv|final_adm，再调用 sp_set_actor(uid)；随后在同一连接上查询视图或
+   调用存储过程。角色必须来自服务端已认证账号的 kind，不能来自请求参数。
 3. 请求结束后，无论成功还是失败，都必须在同一连接上调用
-   sp_set_actor(NULL) 清除身份，再归还连接池。
-4. 不得在一条连接上绑定身份、再用连接池查询另一条连接。
+   sp_set_actor(NULL) 清除身份、执行 SET ROLE NONE，再归还连接池。
+4. 不得在一条连接上切换角色或绑定身份、再用连接池查询另一条连接。
 5. 身份绑定有效期为 15 分钟，后端应按请求重新绑定。
-6. sp_set_actor 的 EXECUTE 权限只能授予后端应用账号和部署人员，不得授予
-   final_stu、final_tea、final_adv、final_adm 等普通角色。
+6. 应用数据库账号必须被授予四个 final_* 角色。sp_set_actor 的 EXECUTE 权限
+   只能直接授予后端应用账号和部署人员，不得授予 final_stu、final_tea、
+   final_adv、final_adm 等角色；否则切角色后可能无法绑定或清理。
+7. 应用账号默认角色建议设为 NONE；每次请求显式 SET ROLE。登录和令牌校验按
+   账号 kind 切换角色并绑定后核对 ACTIVE 状态；首次设密不启用业务角色。
 
 调用时的注意事项：
 
@@ -187,20 +197,38 @@ au_score     修改成绩后自动写入 grade_log
 后端应用账号权限
 ----------------
 
-后端使用的单个应用数据库账号由项目组创建，建议具备：
+后端使用的单个应用数据库账号由项目组创建，权限分两层：
 
-- account 表的 SELECT、INSERT 和 UPDATE：用于登录查询、注册写入新账号和
-  密码哈希，以及修改密码。
-- 本文件列出的所有业务视图的 SELECT。
-- sp_set_actor 以及需要调用的业务存储过程的 EXECUTE。
-- 不需要直接写 course、offering、slot、enrollment、evaluation、grade_log 等
-  业务表；这些写入应通过存储过程完成。
+直接授予应用账号的权限：
+
+- account 表的 SELECT、UPDATE：登录查询、首次设密和后续密码哈希写入。
+- v_me 的 SELECT：当前绑定身份查询和清理后的校验。
+- sp_set_actor 的 EXECUTE：绑定和清除连接身份。
+- 被授予 final_stu、final_tea、final_adv、final_adm 四个角色。
+
+通过 final_* 角色获得的权限：
+
+- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以最终 SQL 的 GRANT 为准。
+- final_adm 对 major、cohort、term、room、offering、slot、prereq 的表级
+  SELECT/INSERT/UPDATE/DELETE，以及 course 的 SELECT；用于管理员的档案和
+  排课维护。
+- 人员、审核、课程和权限维护分别走 sp_person、sp_audit、sp_course、sp_right，
+  不要绕过这些过程里的 manage_right 检查。
+- 不能直接 UPDATE enrollment.score 来改成绩；成绩修改必须调用 sp_grade，由
+  触发器校验并写入 grade_log。
 
 说明
 ----
 
 - 数据库结构以最终 SQL 和数据库组最终确认的 DDL 为准；字段类型、索引和自增
   方式以该定义为准。
-- 样例脚本中的测试数据账号尚未设置密码哈希；用于应用登录前需要写入 Argon2id
-  哈希。
+- 最终 SQL 中 final_adv 尚无 v_ranked 的 SELECT；辅导员排名接口直接读取
+  v_ranked。本地测试库已执行 `GRANT SELECT ON scs_phase2_test.v_ranked TO 'final_adv'`；
+  正式库需要数据库组执行 `GRANT SELECT ON study_final.v_ranked TO 'final_adv';`。
+- final_adv 只有跟踪类视图权限，没有 student、account 等基础表权限。辅导员班级
+  和学生名单基于 v_tracking 去重，只能看到至少有一条选课记录的本班学生；如果需
+  要完整行政班名单，需要数据库组新增专用视图（例如 v_advisees）并授予 final_adv，
+  或明确调整基础表授权。详见 docs/Phase7-counselor.md。
+- 样例脚本中的 ACTIVE 账号尚未设置密码哈希。首次设密接口只面向 PENDING 账号，
+  样例账号在应用登录前需由部署人员或数据库组初始化密码哈希。
 - 后端认证、登录态和 API 层的权限判断属于 Rust 后端职责。

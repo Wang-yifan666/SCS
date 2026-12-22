@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
+use crate::actor::DbRole;
 use crate::error::AppError;
 
 pub(crate) mod mysql;
@@ -23,6 +24,43 @@ pub(crate) enum Role
 	Adm,
 }
 
+impl Role
+{
+	pub(crate) fn db_role(self) -> DbRole
+	{
+		match self
+		{
+			Self::Stu => DbRole::Stu,
+			Self::Tea => DbRole::Tea,
+			Self::Adv => DbRole::Adv,
+			Self::Adm => DbRole::Adm,
+		}
+	}
+
+	pub(crate) fn code(self) -> &'static str
+	{
+		match self
+		{
+			Self::Stu => "STU",
+			Self::Tea => "TEA",
+			Self::Adv => "ADV",
+			Self::Adm => "ADM",
+		}
+	}
+
+	pub(crate) fn from_code(code: &str) -> Option<Self>
+	{
+		match code
+		{
+			"STU" => Some(Self::Stu),
+			"TEA" => Some(Self::Tea),
+			"ADV" => Some(Self::Adv),
+			"ADM" => Some(Self::Adm),
+			_ => None,
+		}
+	}
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub(crate) enum Status
@@ -33,16 +71,40 @@ pub(crate) enum Status
 	Disabled,
 }
 
+impl Status
+{
+	pub(crate) fn code(self) -> &'static str
+	{
+		match self
+		{
+			Self::Pending => "PENDING",
+			Self::Active => "ACTIVE",
+			Self::Rejected => "REJECTED",
+			Self::Disabled => "DISABLED",
+		}
+	}
+
+	pub(crate) fn from_code(code: &str) -> Option<Self>
+	{
+		match code
+		{
+			"PENDING" => Some(Self::Pending),
+			"ACTIVE" => Some(Self::Active),
+			"REJECTED" => Some(Self::Rejected),
+			"DISABLED" => Some(Self::Disabled),
+			_ => None,
+		}
+	}
+}
+
+// Admin-provisioned accounts use this request only to set their first
+// password. The profile, kind and cohort are fixed by the administrator.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Register
 {
 	uid: String,
 	password: String,
-	full_name: String,
-	kind: Role,
-	phone: Option<String>,
-	email: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +193,16 @@ pub(crate) struct AuthUser(pub(crate) Profile);
 
 impl AuthUser
 {
+	pub(crate) fn uid(&self) -> &str
+	{
+		&self.0.uid
+	}
+
+	pub(crate) fn kind(&self) -> Role
+	{
+		self.0.kind
+	}
+
 	pub(crate) fn require(&self, role: Role) -> Result<()>
 	{
 		if self.0.kind != role
@@ -144,7 +216,7 @@ impl AuthUser
 #[async_trait]
 pub(crate) trait Accounts: Send + Sync
 {
-	async fn insert_pending(&self, profile: &Profile, hash: String) -> Result<()>;
+	async fn activate(&self, uid: &str, hash: String) -> Result<Profile>;
 	async fn credentials(&self, uid: &str) -> Result<Option<Account>>;
 	async fn active(&self, uid: &str, role: Role) -> Result<Profile>;
 	async fn pending(&self, admin: &AuthUser, filter: Filter) -> Result<Page>;
@@ -172,30 +244,20 @@ impl AuthService
 	pub(crate) async fn register(&self, input: Register) -> Result<Profile>
 	{
 		validate_uid(&input.uid)?;
-		let name = input.full_name.trim();
-		if input.kind == Role::Adm
-			|| name.is_empty()
-			|| name.chars().count() > 100
-			|| name.chars().any(char::is_control)
-			|| input.phone.as_deref().is_some_and(|p| {
-				let digits = p.strip_prefix('+').unwrap_or(p);
-				!(7..=15).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit())
-			})
-			|| input.email.as_deref().is_some_and(|e| !valid_email(e))
+		password::validate(&input.password)?;
+		let Some(account) = self.accounts.credentials(&input.uid).await?
+		else
 		{
-			return Err(AppError::InvalidInput);
+			return Err(AppError::AccountNotFound);
+		};
+		if account.profile.kind == Role::Adm
+			|| account.profile.state != Status::Pending
+			|| account.password_hash.is_some()
+		{
+			return Err(AppError::AccountNotActivatable);
 		}
 		let hash = password::hash(input.password).await?;
-		let profile = Profile {
-			uid: input.uid,
-			full_name: name.to_owned(),
-			kind: input.kind,
-			state: Status::Pending,
-			phone: input.phone,
-			email: input.email,
-		};
-		self.accounts.insert_pending(&profile, hash).await?;
-		Ok(profile)
+		self.accounts.activate(&input.uid, hash).await
 	}
 
 	pub(crate) async fn login(&self, input: Login) -> Result<Session>
@@ -267,28 +329,4 @@ pub(crate) fn validate_uid(uid: &str) -> Result<()>
 		return Err(AppError::InvalidInput);
 	}
 	Ok(())
-}
-
-fn valid_email(value: &str) -> bool
-{
-	let Some((user, host)) = value.split_once('@')
-	else
-	{
-		return false;
-	};
-	value.len() <= 254
-		&& (1..=64).contains(&user.len())
-		&& !user.starts_with('.')
-		&& !user.ends_with('.')
-		&& !user.contains("..")
-		&& user
-			.bytes()
-			.all(|b| b.is_ascii_alphanumeric() || b"._%+-".contains(&b))
-		&& host.contains('.')
-		&& host.split('.').all(|part| {
-			(1..=63).contains(&part.len())
-				&& !part.starts_with('-')
-				&& !part.ends_with('-')
-				&& part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-		})
 }

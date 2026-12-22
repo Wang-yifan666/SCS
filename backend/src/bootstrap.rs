@@ -1,4 +1,4 @@
-//! Local deployment command. Only provision a DBA-seeded administrator once.
+// 本地的部署命令
 use crate::auth::{password, validate_uid};
 use crate::db;
 use crate::error::AppError;
