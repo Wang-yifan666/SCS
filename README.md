@@ -19,7 +19,15 @@ SCS（Student Course System，学生课程系统）是数据库课程设计的�
 ```
 ## 本地启动
 
-后端：
+后端启动前，将根目录的 `.env.example` 复制为 `.env`，填写非 root 的
+`DATABASE_URL` 和随机生成的 `JWT_SECRET`。数据库账号需按[认证与审核接口](docs/Phase2-auth.md)
+授予 `final_*` 角色及登录所需的直接权限。人员由管理员预建，注册接口只给待审账号首次设置密码，
+管理员审核调用 `sp_audit`。人员、权限和课程的管理接口见[管理员接口](docs/Phase3-admin.md)，
+专业、行政班、学期、教室、教学班、排课和先修关系见[基础档案与排课](docs/Phase4-scheduling.md)，
+学生选课、课表、评价和联系方式见[学生接口](docs/Phase5-student.md)，
+教师教学班、名单、成绩和评价见[教师接口](docs/Phase6-teacher.md)，
+辅导员班级跟踪和排名见[辅导员接口](docs/Phase7-counselor.md)，
+管理员报表和改分日志见[管理员报表](docs/Phase8-admin-reports.md)。
 
 ```powershell
 cd backend

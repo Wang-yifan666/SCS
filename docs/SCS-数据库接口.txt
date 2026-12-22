@@ -1,61 +1,234 @@
 SCS 数据库接口
 ==============
 
-说明：
-后端通过 SQLx 直接访问 MySQL，没有 HTTP 接口。
-数据库组员负责表结构、约束、视图和授权；后端按下表读写数据。
-字段类型、索引和自增方式由数据库组员按第三范式确定。
+依据与范围
+----------
 
-后端需要读写的最小表与字段
---------------------------
+本文件按《学业过程管理系统最终版.sql》及《数据库课设(2).doc》编写，作为后端
+访问数据库的接口约定。早期基于 users、students、grades 的最小契约不再使用。
 
-users：id, username, password_hash, role, status
-students：id, user_id, student_no, name, class_id, phone, email
-teachers：id, user_id, teacher_no, name, phone, email
-counselors：id, user_id, counselor_no, name, phone, email
-counselor_classes：counselor_id, class_id
-majors：id, name
-classes：id, major_id, name, grade
-semesters：id, name, start_date, end_date, is_current
-courses：id, code, name, credits
-course_prerequisites：course_id, prerequisite_course_id
-classrooms：id, building, room_no, capacity
-sections：id, course_id, semester_id, teacher_id, name, capacity, grade_deadline
-section_schedules：section_id, classroom_id, weekday, start_period, end_period
-enrollments：id, student_id, section_id, created_at
-grades：id, enrollment_id, score, entered_by, entered_at, updated_at
-grade_change_logs：id, grade_id, old_score, new_score, reason, changed_by, changed_at
-evaluations：id, enrollment_id, rating, comment, created_at
+- 数据库：MySQL 8.0.16 及以上，库名 study_final，字符集 utf8mb4，排序规则
+  utf8mb4_0900_as_cs。
+- 后端：Rust + Axum + SQLx，使用一个应用数据库账号连接。
+- Web 登录认证在 Rust 应用层完成；后端调用本文件列出的视图和存储过程。
+- 数据库包含 14 张业务表、1 张身份辅助表 app_session、24 个视图、13 个存储
+  过程和 9 个触发器。
+- 数据库角色为 final_stu、final_tea、final_adv、final_adm。每条受保护请求在
+  同一条连接上按账号 kind 激活一个 final_* 角色，再调用 sp_set_actor(uid)；
+  请求结束后清除身份并恢复 SET ROLE NONE。具体规则见“身份绑定与调用约定”。
+- SQL 中的 test_result 表和 B 部分业务测试属于课程实验脚本，不属于后端业务
+  接口。
 
-必须保证的约束
+账号与认证
+----------
+
+- 人员统一存放在 account 表，主码 uid；Web 登录名就是 uid（学号/工号）。
+- db_login 字段已删除。
+- account.password_hash 保存 Argon2id 密码哈希；NULL 表示尚未设置密码，不能
+  登录应用。由 Rust 后端负责生成、写入和验证哈希，不保存明文。
+- account.kind 取值：STU 学生、TEA 教师、ADV 辅导员、ADM 管理员。
+- account.state 取值：PENDING、ACTIVE、REJECTED、DISABLED；只有 ACTIVE 账户
+  可以登录并操作业务。
+- 登录时后端直接读取 account，按 uid 查找账号，检查状态并验证密码哈希；成
+  功后由 JWT 表示登录态。每次受保护请求都重新查询账号，并在业务连接上切换
+  final_* 角色、调用 sp_set_actor(uid)。
+- 管理员通过 sp_person 建立人员账号（学生同时建立 student 学籍并指定行政班），
+  新账号默认 PENDING、password_hash 为 NULL。
+- 用户通过首次设密接口为已有的 PENDING 账号写入 password_hash；该操作不改
+  变 state，也不签发令牌。
+- 管理员通过 sp_audit 审核，账户一次性从 PENDING 变为 ACTIVE 或 REJECTED。
+- 后续修改密码时后端直接更新 account.password_hash。
+- 登录态和凭证签发由 Rust 应用层负责；数据库接口只使用已认证的 uid 绑定
+  连接身份。
+
+基础表（15 张）
+---------------
+
+account：uid, password_hash, full_name, kind, state, phone, email, reviewer,
+         reviewed_at
+  主码：uid。
+  reviewer 引用 account.uid；reviewer 与 reviewed_at 同为空或同时有值。
+
+manage_right：admin_id, resource_type, can_add, can_edit, can_del
+  主码：(admin_id, resource_type)。
+  admin_id 引用 account.uid；resource_type 为 STU、TEA、ADV、COURSE；
+  三个权限位取 0 或 1。
+
+major：mid, mname
+  主码：mid；mname 唯一。
+
+cohort：cid, cname, mid, advisor
+  主码：cid；(mid, cname) 唯一。
+  mid 引用 major.mid；advisor 引用 account.uid。
+
+student：sid, cid
+  主码：sid；sid 引用 account.uid，cid 引用 cohort.cid。
+
+term：tid, starts, ends, opens, closes
+  主码：tid。
+
+course：code, title, credits
+  主码：code；credits 大于 0。
+
+prereq：code, required_code
+  主码：(code, required_code)；两者均引用 course.code，且不能相同。
+
+room：rid, seats
+  主码：rid；seats 大于 0。
+
+offering：oid, code, tid, section_no, teacher, capacity, deadline
+  主码：oid（由业务指定，不是自增列）；(tid, code, section_no) 唯一。
+  code、tid、teacher 分别引用 course.code、term.tid、account.uid。
+
+slot：oid, lesson_day, period_no, rid
+  主码：(oid, lesson_day, period_no)；(rid, lesson_day, period_no) 唯一。
+  lesson_day 是 DATE；oid 引用 offering.oid；rid 引用 room.rid。
+
+enrollment：sid, oid, chosen_at, score
+  主码：(sid, oid)；sid 引用 student.sid，oid 引用 offering.oid。
+  score 允许为 NULL，表示尚未录入成绩。
+
+evaluation：sid, oid, stars, remark, posted_at
+  主码：(sid, oid)；整体引用 enrollment(sid, oid)。
+  stars 取 1 到 5 的整数。
+
+grade_log：log_id, sid, oid, editor, changed_at, old_score, new_score,
+           reason
+  主码：log_id（自增）；(sid, oid) 引用 enrollment(sid, oid)；
+  editor 引用 account.uid。old_score 与 new_score 不能相同；reason 去除首尾
+  空格后不能为空。
+
+app_session：conn_id, uid, expires_at
+  主码：conn_id；MEMORY 引擎，记录当前数据库连接与当前用户的对应关系。
+  uid 引用 account.uid；身份绑定有效期为 15 分钟。
+
+视图（24 个）
+-------------
+
+v_me            获取当前连接绑定的用户身份和联系方式
+v_load          教学班容量、已选人数、剩余名额和饱和度
+v_available     当前学生可选的课程（时间窗、容量、重复选课、先修条件）
+v_schedule      当前上下文可见的排课信息
+v_my_courses    学生已选课程及成绩
+v_teacher_courses 当前教师承担的教学班
+v_roster        当前教师教学班的选课学生名单
+v_grade_stats   当前教师教学班的成绩统计与分数段人数
+v_ratings       课程评价人数和平均星级
+v_people        人员档案（管理员）
+v_rights        管理员的管理权限（管理员）
+v_changes       成绩修改记录（管理员）
+v_saturation    各教学班饱和度（管理员）
+v_choices       学生选课明细（管理员）
+v_work          教师授课门数、教学班数和授课节次（管理员）
+v_room_use      各学期教室占用节次（管理员）
+v_tracking      当前辅导员所带班级的学生成绩
+v_class_stats   班级平均分和及格率
+v_term_stats    学生在各学期的成绩统计和不及格门数
+v_warning       有不及格课程的学业预警记录
+v_focus         不及格课程达到两门的重点学生
+v_top5          各班级不及格人数最多的前五门课程
+v_ranked        已全部出分学生的班级排名
+v_scholar       没有不及格课程的奖学金候选学生
+
+视图通过 v_me 获取当前连接身份。需要身份的视图在未绑定或绑定过期时返回空
+结果。
+
+存储过程（13 个）
+-----------------
+
+sp_set_actor(IN p_uid)               绑定或清除当前数据库连接的用户身份
+need_actor(IN k, OUT u)              校验当前身份和角色，并返回当前 uid
+check_right(IN res, IN op)           校验当前管理员是否拥有资源操作权限
+sp_contact(IN ph, IN em)             学生修改本人电话和邮箱
+sp_person(IN op, IN p, IN k, IN nm, IN cl) 管理员添加、修改或停用人员
+sp_audit(IN p, IN approved)          管理员审核注册申请
+sp_course(IN op, IN c, IN nm, IN cr) 管理员维护课程
+check_kind(IN p, IN k)               校验人员角色和状态
+check_slot(IN o, IN d, IN r)         校验排课日期、教室容量
+sp_choose(IN o, IN add_flag)         学生选课（1）或退课（0）
+sp_rate(IN o, IN points, IN txt)     学生提交课程评价
+sp_grade(IN o, IN s, IN val, IN why) 教师录入或修改成绩
+sp_right(IN target_id, IN res, IN a, IN e, IN d) 管理员分配管理权限
+
+触发器（9 个）
 --------------
 
-1. username、student_no、teacher_no、counselor_no 各自唯一。
-2. enrollments 的唯一约束为 (student_id, section_id)，防止重复选课。
-3. grades.enrollment_id 唯一；evaluations.enrollment_id 唯一。
-4. 外键关系完整；被其他表引用的数据不能直接删除。
-5. score 范围为 0-100，rating 范围为 1-5。
-6. 不保存已选人数、平均分、及格率等统计字段，查询时实时计算。
+bi_student   新增学生前校验对应账号为学生
+bi_cohort    新增行政班前校验辅导员
+bu_cohort    修改行政班前校验辅导员
+bi_offering  新增教学班前校验任课教师
+bu_offering  修改教学班前校验教师、容量和已选人数
+bi_slot      新增排课前校验日期和教室容量
+bu_slot      修改排课前校验日期和教室容量
+bu_score     修改成绩前校验任课教师、截止时间、改分原因和成绩范围
+au_score     修改成绩后自动写入 grade_log
 
-示例：学生选课前后的数据库读写
-------------------------------
+身份绑定与调用约定
+------------------
 
-后端选课时会访问：
+后端使用一个应用数据库账号，但每条业务连接仍要同时设置数据库角色和绑定身份。
+不能依赖 MySQL 的 CURRENT_USER 或只靠 app_session 识别 Web 用户。角色和身份
+在同一物理连接上传递，调用规则如下：
 
-1. 查询 sections：获取教学班的 capacity、course_id、semester_id。
-2. 查询 enrollments：统计该教学班当前已选人数。
-3. 查询 course_prerequisites，并结合该学生的 grades：
-   检查是否满足先修课程条件。
-4. 查询 enrollments：检查该学生是否已经选过这个教学班。
-5. 写入 enrollments：新增一条选课记录。
+1. 后端必须从 SQLx 连接池取出同一条物理连接，在本次请求内一直使用它。
+2. 需要按角色访问数据库的操作，先在连接上执行 SET ROLE final_stu|final_tea|
+   final_adv|final_adm，再调用 sp_set_actor(uid)；随后在同一连接上查询视图或
+   调用存储过程。角色必须来自服务端已认证账号的 kind，不能来自请求参数。
+3. 请求结束后，无论成功还是失败，都必须在同一连接上调用
+   sp_set_actor(NULL) 清除身份、执行 SET ROLE NONE，再归还连接池。
+4. 不得在一条连接上切换角色或绑定身份、再用连接池查询另一条连接。
+5. 身份绑定有效期为 15 分钟，后端应按请求重新绑定。
+6. 应用数据库账号必须被授予四个 final_* 角色。sp_set_actor 的 EXECUTE 权限
+   只能直接授予后端应用账号和部署人员，不得授予 final_stu、final_tea、
+   final_adv、final_adm 等角色；否则切角色后可能无法绑定或清理。
+7. 应用账号默认角色建议设为 NONE；每次请求显式 SET ROLE。登录和令牌校验按
+   账号 kind 切换角色并绑定后核对 ACTIVE 状态；首次设密不启用业务角色。
 
-对应 SQL 形态大致为：
+调用时的注意事项：
 
-SELECT course_id, capacity FROM sections WHERE id = ?;
-SELECT COUNT(*) FROM enrollments WHERE section_id = ?;
-SELECT ... FROM course_prerequisites ...;
-SELECT ... FROM enrollments WHERE student_id = ? AND section_id = ?;
-INSERT INTO enrollments (student_id, section_id) VALUES (?, ?);
+- 不能直接 UPDATE enrollment.score 来改成绩。成绩修改应调用 sp_grade，它会
+  设置改分原因，再由 bu_score 校验并以 au_score 写入 grade_log。
+- sp_choose 内部会设置 READ COMMITTED 并自己开始、提交事务，后端不要再把
+  它包在外层事务中。
+- sp_grade 的 reason 参数会在已有成绩时被校验，首次录入成绩可以为空。
+- 传给 sp_set_actor 的 uid 必须来自已经验证的登录态，不能直接使用请求参数；
+  sp_set_actor 只会为 state 为 ACTIVE 的账号建立绑定。
 
-报表统计直接对上述表做 SQL 聚合查询。
-如果数据库组员按课程要求提供视图，需告知后端视图名和列名，后端可直接查询视图。
+后端应用账号权限
+----------------
+
+后端使用的单个应用数据库账号由项目组创建，权限分两层：
+
+直接授予应用账号的权限：
+
+- account 表的 SELECT、UPDATE：登录查询、首次设密和后续密码哈希写入。
+- v_me 的 SELECT：当前绑定身份查询和清理后的校验。
+- sp_set_actor 的 EXECUTE：绑定和清除连接身份。
+- 被授予 final_stu、final_tea、final_adv、final_adm 四个角色。
+
+通过 final_* 角色获得的权限：
+
+- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以最终 SQL 的 GRANT 为准。
+- final_adm 对 major、cohort、term、room、offering、slot、prereq 的表级
+  SELECT/INSERT/UPDATE/DELETE，以及 course 的 SELECT；用于管理员的档案和
+  排课维护。
+- 人员、审核、课程和权限维护分别走 sp_person、sp_audit、sp_course、sp_right，
+  不要绕过这些过程里的 manage_right 检查。
+- 不能直接 UPDATE enrollment.score 来改成绩；成绩修改必须调用 sp_grade，由
+  触发器校验并写入 grade_log。
+
+说明
+----
+
+- 数据库结构以最终 SQL 和数据库组最终确认的 DDL 为准；字段类型、索引和自增
+  方式以该定义为准。
+- 最终 SQL 中 final_adv 尚无 v_ranked 的 SELECT；辅导员排名接口直接读取
+  v_ranked。本地测试库已执行 `GRANT SELECT ON scs_phase2_test.v_ranked TO 'final_adv'`；
+  正式库需要数据库组执行 `GRANT SELECT ON study_final.v_ranked TO 'final_adv';`。
+- final_adv 只有跟踪类视图权限，没有 student、account 等基础表权限。辅导员班级
+  和学生名单基于 v_tracking 去重，只能看到至少有一条选课记录的本班学生；如果需
+  要完整行政班名单，需要数据库组新增专用视图（例如 v_advisees）并授予 final_adv，
+  或明确调整基础表授权。详见 docs/Phase7-counselor.md。
+- 样例脚本中的 ACTIVE 账号尚未设置密码哈希。首次设密接口只面向 PENDING 账号，
+  样例账号在应用登录前需由部署人员或数据库组初始化密码哈希。
+- 后端认证、登录态和 API 层的权限判断属于 Rust 后端职责。

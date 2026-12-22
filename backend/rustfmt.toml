@@ -1,0 +1,35 @@
+# 参考 D:\yifan705\blogs\clangformat_example.md
+# Rustfmt 没有与 clang-format 完全一一对应的选项，下面只保留能够对应或合理的规则。
+
+# 大括号换行等选项属于 rustfmt 的 unstable 功能，需要使用 nightly 的 rustfmt。
+# 格式化命令：cargo +nightly fmt --all（在 backend 目录执行）
+unstable_features = true
+
+edition = "2024"
+
+# 对应 IndentWidth: 4、UseTab: ForIndentation、ColumnLimit: 101、UseCRLF: false
+hard_tabs = true
+tab_spaces = 4
+max_width = 101
+newline_style = "Unix"
+
+# 对应 BraceWrapping: 函数、结构体、控制语句的大括号统一换行
+brace_style = "AlwaysNextLine"
+control_brace_style = "AlwaysNextLine"
+
+# 对应 AllowShortFunctionsOnASingleLine / AllowShortIfStatementsOnASingleLine
+fn_single_line = false
+empty_item_single_line = false
+single_line_if_else_max_width = 0
+
+# 对应 ReflowComments: false
+wrap_comments = false
+
+# 对应 MaxEmptyLinesToKeep: 2
+blank_lines_upper_bound = 2
+
+# 对应 SortUsingDeclarations: true
+reorder_imports = true
+
+# 保持字符串内容不被格式化
+format_strings = false
