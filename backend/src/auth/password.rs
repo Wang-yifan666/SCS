@@ -19,6 +19,7 @@ pub(crate) fn validate(password: &str) -> Result<()>
 	Ok(())
 }
 
+// 并发限流
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static)
 -> Result<T>
 {
@@ -32,9 +33,10 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + '
 	.map_err(|_| AppError::Internal)?
 }
 
+// 使用 Argon2id 来生成哈希
 pub(crate) async fn hash(password: String) -> Result<String>
 {
-	validate(&password)?;
+	validate(&password)?; // 校验
 	blocking(move || {
 		let mut bytes = [0; 16];
 		OsRng
@@ -49,6 +51,7 @@ pub(crate) async fn hash(password: String) -> Result<String>
 	.await
 }
 
+// 验证密码 + 防止时序攻击
 pub(super) async fn verify(password: String, stored: Option<String>) -> Result<()>
 {
 	blocking(move || {
