@@ -18,7 +18,6 @@ test('logs in with the demo account and locks the fields while loading', async (
 	await page.getByRole('button', { name: '登录', exact: true }).click();
 	await expect(username).toBeDisabled();
 	await expect(password).toBeDisabled();
-	await expect(page.getByRole('status')).toContainText('登录成功');
-	await expect(username).toBeEnabled();
-	await expect(password).toBeEnabled();
+	await expect(page).toHaveURL('/dashboard');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('欢迎回来');
 });

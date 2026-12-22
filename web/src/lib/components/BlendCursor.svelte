@@ -10,6 +10,8 @@
 	const POSITION_EPSILON = 0.1;
 	const SCALE_EPSILON = 0.001;
 
+	let { targetSelector = '[data-blend-cursor-area]' }: { targetSelector?: string } = $props();
+
 	let cursor: HTMLDivElement | undefined;
 	let enabled = $state(false);
 	let visible = $state(false);
@@ -27,6 +29,7 @@
 		let targetY = 0;
 		let currentScale = 1;
 		let targetScale = 1;
+		let areas: HTMLElement[] = [];
 
 		const render = () => {
 			if (!cursor) return;
@@ -62,8 +65,34 @@
 			}
 		};
 
+		const isInsideArea = (x: number, y: number) =>
+			areas.some((area) => {
+				const rect = area.getBoundingClientRect();
+				return (
+					rect.width > 0 &&
+					rect.height > 0 &&
+					x >= rect.left &&
+					x <= rect.right &&
+					y >= rect.top &&
+					y <= rect.bottom
+				);
+			});
+
+		const hide = () => {
+			visible = false;
+			hasPointer = false;
+			currentScale = 1;
+			targetScale = 1;
+			stopAnimation();
+		};
+
 		const onPointerMove = (event: PointerEvent) => {
 			if (event.pointerType !== 'mouse') return;
+
+			if (!isInsideArea(event.clientX, event.clientY)) {
+				if (visible) hide();
+				return;
+			}
 
 			if (!hasPointer || !visible) {
 				hasPointer = true;
@@ -85,7 +114,10 @@
 
 			const target = event.target;
 			const interactive =
-				target instanceof Element && target.closest(INTERACTIVE_SELECTOR) !== null;
+				target instanceof Element &&
+				target.closest(INTERACTIVE_SELECTOR) !== null &&
+				target.closest('[data-blend-cursor-static]') === null &&
+				areas.some((area) => area.contains(target));
 			const nextScale = interactive ? HOVER_SCALE : 1;
 
 			if (nextScale !== targetScale) {
@@ -95,8 +127,11 @@
 		};
 
 		const onMouseLeave = () => {
-			visible = false;
-			stopAnimation();
+			hide();
+		};
+
+		const onViewportChange = () => {
+			if (visible) hide();
 		};
 
 		const enable = () => {
@@ -106,6 +141,8 @@
 			window.addEventListener('pointermove', onPointerMove, { passive: true });
 			document.addEventListener('pointerover', onPointerOver, { passive: true });
 			document.documentElement.addEventListener('mouseleave', onMouseLeave);
+			window.addEventListener('scroll', onViewportChange, { passive: true });
+			window.addEventListener('resize', onViewportChange, { passive: true });
 		};
 
 		const disable = () => {
@@ -114,6 +151,8 @@
 			window.removeEventListener('pointermove', onPointerMove);
 			document.removeEventListener('pointerover', onPointerOver);
 			document.documentElement.removeEventListener('mouseleave', onMouseLeave);
+			window.removeEventListener('scroll', onViewportChange);
+			window.removeEventListener('resize', onViewportChange);
 			stopAnimation();
 			hasPointer = false;
 			visible = false;
@@ -124,7 +163,9 @@
 
 		const sync = () => {
 			if (desktopQuery.matches && !reducedMotionQuery.matches) {
-				enable();
+				areas = Array.from(document.querySelectorAll<HTMLElement>(targetSelector));
+				if (areas.length > 0) enable();
+				else disable();
 			} else {
 				disable();
 			}

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { MOCK_DEMO_ACCOUNT, MockAuthError, mockLogin, type MockUser } from '../auth/mock-auth';
+	import { saveMockSession } from '../auth/mock-session';
 
 	let username = $state('');
 	let password = $state('');
@@ -42,7 +44,10 @@
 		currentUser = null;
 
 		try {
-			currentUser = await mockLogin(trimmedUsername, password);
+			const user = await mockLogin(trimmedUsername, password);
+			currentUser = user;
+			saveMockSession(user);
+			await goto(resolve('/dashboard'));
 		} catch (cause) {
 			errorMessage = cause instanceof MockAuthError ? cause.message : '登录失败，请稍后重试。';
 		} finally {
@@ -57,7 +62,7 @@
 >
 	<span class="mb-5 block h-px w-10 bg-accent" aria-hidden="true"></span>
 
-	<p class="text-[11px] font-semibold tracking-[0.28em] text-primary uppercase">Sign in</p>
+	<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">Sign in</p>
 	<h2
 		id="login-heading"
 		class="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]"
@@ -67,9 +72,9 @@
 	<p class="mt-2 text-sm leading-6 text-muted">使用你的 SCS 账号进入课程工作区。</p>
 
 	<div
-		class="mt-6 rounded-xl border border-primary/20 bg-midnight px-4 py-3 text-xs leading-5 text-muted"
+		class="mt-6 rounded-xl border border-accent/20 bg-midnight px-4 py-3 text-xs leading-5 text-muted"
 	>
-		<span class="font-medium text-primary">演示账号</span>
+		<span class="font-medium text-accent">演示账号</span>
 		<span class="mx-1.5 text-muted/50">·</span>
 		<code class="font-mono text-foreground">{MOCK_DEMO_ACCOUNT.username}</code>
 		<span class="mx-1 text-muted/50">/</span>
@@ -108,7 +113,7 @@
 					autocapitalize="none"
 					spellcheck="false"
 					placeholder="请输入用户名"
-					class="h-12 w-full rounded-xl border border-line bg-midnight pr-4 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-primary/70 focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+					class="h-12 w-full rounded-xl border border-line bg-midnight pr-4 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 				/>
 			</div>
 		</div>
@@ -142,12 +147,12 @@
 					disabled={!hydrated || loading}
 					autocomplete="current-password"
 					placeholder="请输入密码"
-					class="h-12 w-full rounded-xl border border-line bg-midnight pr-12 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-primary/70 focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+					class="h-12 w-full rounded-xl border border-line bg-midnight pr-12 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 				/>
 				<button
 					type="button"
 					disabled={!hydrated || loading}
-					class="absolute inset-y-0 right-1 flex items-center rounded-lg px-2.5 text-muted transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+					class="absolute inset-y-0 right-1 flex items-center rounded-lg px-2.5 text-muted transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 					aria-label={showPassword ? '隐藏密码' : '显示密码'}
 					aria-pressed={showPassword}
 					onclick={() => (showPassword = !showPassword)}
@@ -209,7 +214,7 @@
 		<button
 			type="submit"
 			disabled={!hydrated || loading}
-			class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-midnight transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+			class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-foreground transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 		>
 			{#if loading}
 				<svg
@@ -237,7 +242,7 @@
 		<span>演示环境 · Mock 登录</span>
 		<a
 			href={resolve('/status')}
-			class="rounded-md text-primary transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+			class="rounded-md text-accent transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
 		>
 			系统状态
 		</a>
