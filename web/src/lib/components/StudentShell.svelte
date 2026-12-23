@@ -87,18 +87,20 @@
 					<DashboardIcon name="home" class="h-[18px] w-[18px]" />
 					工作台
 				</a>
-				<div
-					role="group"
-					aria-label="工作台子导航"
-					class="my-1 ml-5 flex flex-col gap-0.5 border-l border-line/60 pl-3"
-				>
-					{#each sections as link (link.label)}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a href={`${resolve('/dashboard')}#${link.anchor}`} class={subNavLinkClass}>
-							{link.label}
-						</a>
-					{/each}
-				</div>
+				{#if active === 'dashboard'}
+					<div
+						role="group"
+						aria-label="工作台子导航"
+						class="my-1 ml-5 flex flex-col gap-0.5 border-l border-line/60 pl-3"
+					>
+						{#each sections as link (link.label)}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+							<a href={`${resolve('/dashboard')}#${link.anchor}`} class={subNavLinkClass}>
+								{link.label}
+							</a>
+						{/each}
+					</div>
+				{/if}
 				{#each services as service (service.key)}
 					<a
 						href={resolve(service.href)}

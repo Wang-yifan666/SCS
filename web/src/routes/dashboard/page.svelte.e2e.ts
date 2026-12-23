@@ -42,7 +42,9 @@ test('redirects an administrator away from the student workbench', async ({ page
 	await expect(page).toHaveURL('/admin/people');
 });
 
-test('keeps the student sidebar when opening course selection', async ({ page }) => {
+test('keeps the student sidebar and only expands workbench submenu on the workbench', async ({
+	page
+}) => {
 	const student = profile({ must_change_password: false });
 
 	await mockStudentSession(page, student);
@@ -90,4 +92,10 @@ test('keeps the student sidebar when opening course selection', async ({ page })
 		'aria-current',
 		'page'
 	);
+	await expect(workbenchGroup).toHaveCount(0);
+	await expect(nav.getByRole('link', { name: '工作台' })).toBeVisible();
+
+	await nav.getByRole('link', { name: '工作台' }).click();
+	await expect(page).toHaveURL('/dashboard');
+	await expect(page.getByRole('group', { name: '工作台子导航' })).toBeVisible();
 });
