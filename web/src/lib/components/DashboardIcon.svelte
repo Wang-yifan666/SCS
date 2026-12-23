@@ -40,5 +40,8 @@
 	{:else if name === 'trending'}
 		<path d="m3 17 6-6 4 4 8-8" />
 		<path d="M15 7h6v6" />
+	{:else if name === 'user'}
+		<circle cx="12" cy="8" r="4" />
+		<path d="M4 21a8 8 0 0 1 16 0" />
 	{/if}
 </svg>

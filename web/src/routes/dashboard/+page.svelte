@@ -179,6 +179,31 @@
 						</a>
 					{/each}
 					<div class="my-3 border-t border-line/60"></div>
+					<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/60 uppercase">
+						学生服务
+					</p>
+					<a
+						href={resolve('/student/enroll')}
+						class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+					>
+						<DashboardIcon name="book" class="h-[18px] w-[18px]" />
+						选课与退课
+					</a>
+					<a
+						href={resolve('/student/evaluations')}
+						class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+					>
+						<DashboardIcon name="award" class="h-[18px] w-[18px]" />
+						课程评价
+					</a>
+					<a
+						href={resolve('/student/contact')}
+						class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+					>
+						<DashboardIcon name="user" class="h-[18px] w-[18px]" />
+						联系方式
+					</a>
+					<div class="my-3 border-t border-line/60"></div>
 					<a
 						href={resolve('/status')}
 						class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"

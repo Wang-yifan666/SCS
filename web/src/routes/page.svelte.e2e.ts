@@ -84,6 +84,10 @@ test('logs in a student through the API and redirects to the workbench', async (
 	await expect(page.getByText('数据结构').first()).toBeVisible();
 	await expect(page.getByText('白露')).toBeVisible();
 	await expect(page.getByText('评价《数据结构》')).toBeVisible();
+	await expect(page.getByRole('link', { name: '选课与退课' })).toHaveAttribute(
+		'href',
+		'/student/enroll'
+	);
 	await expect(page.getByText('演示数据', { exact: true })).toHaveCount(0);
 	await expect(
 		page.getByRole('banner').getByRole('button', { name: '退出登录', exact: true })
