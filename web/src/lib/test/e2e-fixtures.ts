@@ -7,6 +7,7 @@ import type {
 	StudentOverview,
 	StudentScheduleEntry
 } from '../api/student';
+import { SESSION_KEY } from '../auth/session';
 
 export interface JsonReply {
 	status: number;
@@ -195,4 +196,21 @@ export async function mockStudentDashboard(page: Page): Promise<void> {
 	await page.route('**/api/v1/student/schedule', (route) =>
 		route.fulfill(jsonReply(studentSchedule(term)))
 	);
+}
+
+export async function seedStudentSession(page: Page, student: Profile = profile()): Promise<void> {
+	await page.addInitScript(
+		({ key, user }) => {
+			sessionStorage.setItem(
+				key,
+				JSON.stringify({ token: 'e2e-token', expiresAt: Date.now() + 900_000, user })
+			);
+		},
+		{ key: SESSION_KEY, user: student }
+	);
+}
+
+export async function mockStudentSession(page: Page, student: Profile = profile()): Promise<void> {
+	await seedStudentSession(page, student);
+	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(student)));
 }

@@ -136,6 +136,16 @@ score 为 null 表示尚未出分；stars 为 null 表示尚未评价。当前�
 | 409 | ALREADY_EVALUATED | 该课程已评价 |
 | 503 | DATABASE_UNAVAILABLE | 数据库连接或未映射的数据库错误 |
 
+## 前端入口
+
+学生登录后的侧边栏提供以下服务页：
+
+- `/student/enroll`：调用 `/student/offerings/available` 展示可选教学班，`POST /student/enrollments` 选课，`DELETE /student/enrollments/{oid}` 退课。只有未出分且未评价的课程显示退课按钮；退课前二次确认；操作后重新拉取可选教学班和已选课程。
+- `/student/evaluations`：按学期列出自 `/student/enrollments` 的已选课程，为未评价课程提交 1–5 星评分和最多 300 字符的选填评价；已有评价只读展示，不能再次评价或修改。
+- `/student/contact`：读取当前会话中的手机号和邮箱，`PATCH /student/contact` 保存；前端按后端相同规则校验手机号（7–15 位数字，可带一个前导 `+`）和邮箱（最长 100 字符），留空保存表示清空对应字段。保存成功后同步更新本机会话。
+
+这些页面同样会先调用 `/users/me` 校验会话；未登录回登录页，未完成首次改密跳转改密页，非学生角色跳转到各自首页。
+
 ## 验证
 
 真实 MySQL 集成测试会创建临时学期、教室、教学班、学生，并覆盖工作台概览、可选课程、选课、重复选课、我的课程、课表、退课、评价、重复评价、未选课评价、退课限制和联系方式：
