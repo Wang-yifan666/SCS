@@ -73,7 +73,22 @@
 			<BrandMark href="/dashboard" />
 
 			<nav class="mt-8 flex flex-1 flex-col gap-1" aria-label="工作台导航">
-				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/60 uppercase">
+				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/70 uppercase">
+					学生服务
+				</p>
+				{#each services as service (service.key)}
+					<a
+						href={resolve(service.href)}
+						aria-current={active === service.key ? 'page' : undefined}
+						class={navLinkClass(active === service.key)}
+					>
+						<DashboardIcon name={service.icon} class="h-[18px] w-[18px]" />
+						{service.label}
+					</a>
+				{/each}
+
+				<div class="my-3 border-t border-line/60"></div>
+				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted/45 uppercase">
 					学生工作台
 				</p>
 				<a
@@ -89,21 +104,6 @@
 					<a href={`${resolve('/dashboard')}#${link.anchor}`} class={navLinkClass(false)}>
 						<DashboardIcon name={link.icon} class="h-[18px] w-[18px]" />
 						{link.label}
-					</a>
-				{/each}
-
-				<div class="my-3 border-t border-line/60"></div>
-				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/60 uppercase">
-					学生服务
-				</p>
-				{#each services as service (service.key)}
-					<a
-						href={resolve(service.href)}
-						aria-current={active === service.key ? 'page' : undefined}
-						class={navLinkClass(active === service.key)}
-					>
-						<DashboardIcon name={service.icon} class="h-[18px] w-[18px]" />
-						{service.label}
 					</a>
 				{/each}
 

@@ -56,6 +56,13 @@ test('keeps the student sidebar when opening course selection', async ({ page })
 	const nav = sidebar.getByRole('navigation', { name: '工作台导航' });
 	await expect(sidebar).toBeVisible();
 
+	const groupLabels = (await nav.locator('p').allInnerTexts()).map((text) => text.trim());
+	expect(groupLabels).toEqual(['学生服务', '学生工作台']);
+	const linkLabels = (await nav.locator('a').allInnerTexts()).map((text) =>
+		text.replace(/\s+/g, ' ').trim()
+	);
+	expect(linkLabels.indexOf('选课与退课')).toBeLessThan(linkLabels.indexOf('工作台'));
+
 	await nav.getByRole('link', { name: '选课与退课' }).click();
 
 	await expect(page).toHaveURL('/student/enroll');
