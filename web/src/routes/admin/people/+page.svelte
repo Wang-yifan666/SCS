@@ -707,3 +707,45 @@
 		</p>
 	</main>
 {/if}
+
+<style>
+	/* 人员列表内部滚动条：细窄、半透明，悬停时略明显，避免遮挡列表内容。 */
+	#people-list-scroll::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+
+	#people-list-scroll::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	#people-list-scroll::-webkit-scrollbar-button {
+		display: none;
+		width: 0;
+		height: 0;
+	}
+
+	#people-list-scroll::-webkit-scrollbar-thumb {
+		border: 3px solid transparent;
+		border-radius: 999px;
+		background-color: rgba(216, 166, 232, 0.28);
+		background-clip: content-box;
+	}
+
+	#people-list-scroll:hover::-webkit-scrollbar-thumb {
+		background-color: rgba(216, 166, 232, 0.55);
+		background-clip: content-box;
+	}
+
+	#people-list-scroll::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+
+	/* Firefox 不支持 ::-webkit-scrollbar，使用标准滚动条属性。 */
+	@supports not selector(::-webkit-scrollbar) {
+		#people-list-scroll {
+			scrollbar-width: thin;
+			scrollbar-color: rgba(216, 166, 232, 0.32) transparent;
+		}
+	}
+</style>
