@@ -22,10 +22,10 @@
 	} = $props();
 
 	const sections = [
-		{ label: '本周课表', icon: 'calendar', anchor: 'schedule' },
-		{ label: '成绩记录', icon: 'chart', anchor: 'grades' },
-		{ label: '学业进度', icon: 'target', anchor: 'progress' },
-		{ label: '待办事项', icon: 'tasks', anchor: 'tasks' }
+		{ label: '本周课表', anchor: 'schedule' },
+		{ label: '成绩记录', anchor: 'grades' },
+		{ label: '学业进度', anchor: 'progress' },
+		{ label: '待办事项', anchor: 'tasks' }
 	] as const;
 
 	const services = [
@@ -55,6 +55,9 @@
 			: 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none';
 	}
 
+	const subNavLinkClass =
+		'flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-midnight/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none';
+
 	async function signOut() {
 		clearSession();
 		await goto(resolve('/'), { replaceState: true });
@@ -76,21 +79,6 @@
 				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/70 uppercase">
 					学生服务
 				</p>
-				{#each services as service (service.key)}
-					<a
-						href={resolve(service.href)}
-						aria-current={active === service.key ? 'page' : undefined}
-						class={navLinkClass(active === service.key)}
-					>
-						<DashboardIcon name={service.icon} class="h-[18px] w-[18px]" />
-						{service.label}
-					</a>
-				{/each}
-
-				<div class="my-3 border-t border-line/60"></div>
-				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted/45 uppercase">
-					学生工作台
-				</p>
 				<a
 					href={resolve('/dashboard')}
 					aria-current={active === 'dashboard' ? 'page' : undefined}
@@ -99,11 +87,26 @@
 					<DashboardIcon name="home" class="h-[18px] w-[18px]" />
 					工作台
 				</a>
-				{#each sections as link (link.label)}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a href={`${resolve('/dashboard')}#${link.anchor}`} class={navLinkClass(false)}>
-						<DashboardIcon name={link.icon} class="h-[18px] w-[18px]" />
-						{link.label}
+				<div
+					role="group"
+					aria-label="工作台子导航"
+					class="my-1 ml-5 flex flex-col gap-0.5 border-l border-line/60 pl-3"
+				>
+					{#each sections as link (link.label)}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+						<a href={`${resolve('/dashboard')}#${link.anchor}`} class={subNavLinkClass}>
+							{link.label}
+						</a>
+					{/each}
+				</div>
+				{#each services as service (service.key)}
+					<a
+						href={resolve(service.href)}
+						aria-current={active === service.key ? 'page' : undefined}
+						class={navLinkClass(active === service.key)}
+					>
+						<DashboardIcon name={service.icon} class="h-[18px] w-[18px]" />
+						{service.label}
 					</a>
 				{/each}
 

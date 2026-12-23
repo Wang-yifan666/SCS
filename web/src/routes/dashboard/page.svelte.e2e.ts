@@ -57,11 +57,29 @@ test('keeps the student sidebar when opening course selection', async ({ page })
 	await expect(sidebar).toBeVisible();
 
 	const groupLabels = (await nav.locator('p').allInnerTexts()).map((text) => text.trim());
-	expect(groupLabels).toEqual(['学生服务', '学生工作台']);
+	expect(groupLabels).toEqual(['学生服务']);
+
+	const workbenchGroup = nav.getByRole('group', { name: '工作台子导航' });
+	await expect(workbenchGroup).toBeVisible();
+	for (const label of ['本周课表', '成绩记录', '学业进度', '待办事项']) {
+		await expect(workbenchGroup.getByRole('link', { name: label })).toBeVisible();
+	}
+	await expect(workbenchGroup.getByRole('link', { name: '选课与退课' })).toHaveCount(0);
+
 	const linkLabels = (await nav.locator('a').allInnerTexts()).map((text) =>
 		text.replace(/\s+/g, ' ').trim()
 	);
-	expect(linkLabels.indexOf('选课与退课')).toBeLessThan(linkLabels.indexOf('工作台'));
+	expect(linkLabels).toEqual([
+		'工作台',
+		'本周课表',
+		'成绩记录',
+		'学业进度',
+		'待办事项',
+		'选课与退课',
+		'课程评价',
+		'联系方式',
+		'系统状态'
+	]);
 
 	await nav.getByRole('link', { name: '选课与退课' }).click();
 
