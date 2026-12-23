@@ -9,7 +9,7 @@ SCS（Student Course System，学生课程系统）是数据库课程设计的�
 .
 ├── backend/          # Rust + Axum 后端
 ├── web/              # SvelteKit + TypeScript Web 客户端
-├── database/         # 数据库设计交付与协作约定
+├── database/         # 数据库安装、授权、样例数据与课设查询脚本
 ├── docs/             # 接口契约与项目文档
 ├── .env.example
 ├── .editorconfig
@@ -19,9 +19,9 @@ SCS（Student Course System，学生课程系统）是数据库课程设计的�
 ```
 ## 本地启动
 
-后端启动前，将根目录的 `.env.example` 复制为 `.env`，填写非 root 的
-`DATABASE_URL` 和随机生成的 `JWT_SECRET`。数据库账号需按[认证与审核接口](docs/Phase2-auth.md)
-授予 `final_*` 角色及登录所需的直接权限。人员由管理员预建，注册接口只给待审账号首次设置密码，
+后端启动前，先按 [database/README.md](database/README.md) 在 MySQL 8 中执行数据库安装和授权脚本，
+再将根目录的 `.env.example` 复制为 `.env`，填写 `scs_app` 的
+`DATABASE_URL` 和随机生成的 `JWT_SECRET`。人员由管理员预建，注册接口只给待审账号首次设置密码，
 管理员审核调用 `sp_audit`。人员、权限和课程的管理接口见[管理员接口](docs/Phase3-admin.md)，
 专业、行政班、学期、教室、教学班、排课和先修关系见[基础档案与排课](docs/Phase4-scheduling.md)，
 学生选课、课表、评价和联系方式见[学生接口](docs/Phase5-student.md)，
@@ -56,5 +56,5 @@ pnpm dev
 - 响应格式：`{ "code": "...", "message": "...", "data": ... }`
 - 数据字段命名：`snake_case`
 - 文档与接口契约见 [docs/README.md](docs/README.md)
-- 数据库协作约定见 [database/README.md](database/README.md)
-- 数据库实际结构以 `backend/migrations/` 为准（数据库组员提供脚本后接入）
+- 数据库安装、授权和样例数据见 [database/README.md](database/README.md)
+- 数据库结构以 `database/` 下的脚本为准；当前未使用 `backend/migrations/`

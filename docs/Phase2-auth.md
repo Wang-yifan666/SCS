@@ -142,22 +142,22 @@ Android 使用部署服务的 HTTPS 基址和相同的路径、头部、JSON 字
 ## 部署和数据库联调
 
 1. 在根目录的本地 `.env` 填写 `DATABASE_URL` 和 `JWT_SECRET`。使用独立的随机密钥，例如用 `openssl rand -hex 32` 生成，至少 32 字节。不要复用示例值。进入 backend 执行 `cargo run`。健康探针为 `/api/v1/health`，`/api/v1/ready` 只检查 `SELECT 1`，不能证明契约或授权已就绪。
-2. MySQL 8.0.16+，库名 study_final。后端使用一个非 root 应用账号。应用账号需要以下直接权限和角色授权：
+2. MySQL 8.0.16+，库名 study_final。先按 [database/README.md](../database/README.md) 的安装顺序执行 `database/01_schema.sql` 到 `database/07_backend_account.sql`。后端使用非 root 应用账号 `scs_app`；它由 `07_backend_account.sql` 创建，具备以下直接权限和角色授权：
    - `account` 表的 `SELECT`、`UPDATE`：登录查询和密码哈希写入。
    - `v_me` 的 `SELECT`：查询当前绑定身份和清理后的校验。
    - `sp_set_actor` 的 `EXECUTE`：绑定和清除连接身份。
    - 被授予 `final_stu`、`final_tea`、`final_adv`、`final_adm` 四个角色；业务视图、存储过程和 `final_adm` 的基础表权限由这四个角色提供。
-   - 建议执行 `SET DEFAULT ROLE NONE`；每次请求显式切换角色。不要向普通角色授予 `sp_set_actor`。
-3. 仅在 DBA 已预置 ACTIVE ADM 且 `password_hash` 为 NULL 时，部署人员可单独向当前进程提供 `SCS_BOOTSTRAP_DATABASE_URL`，在 backend 运行 `cargo run --bin init-admin -- A001`。命令从终端隐藏输入并确认密码，只条件更新一个管理员账号的空哈希。使用后撤销临时权限并清除变量。管理员账号不由公开接口创建。
+   - `SET DEFAULT ROLE NONE`；每次请求显式切换角色。不要向普通角色授予 `sp_set_actor`。
+3. 样例数据包含 A01、A02、A03 三个 ACTIVE ADM 且 `password_hash` 为 NULL。部署人员可向当前进程提供 `SCS_BOOTSTRAP_DATABASE_URL`，在 backend 分别运行 `cargo run --bin init-admin -- A01`、`A02`、`A03`。命令从终端隐藏输入并确认密码，只条件更新一个管理员账号的空哈希。使用后清除变量。管理员账号不由公开接口创建。
 4. 密码采用 Argon2id v19、16 字节随机盐。生成时使用 19 MiB、2 轮、并行度 1。每进程最多同时执行 4 个阻塞计算。验证拒绝超过 64 MiB、6 轮或并行度 4 的外部哈希。
 5. 每次 SQLx 业务操作独占一条物理连接。执行前后回滚残余事务、恢复 autocommit、`SET ROLE NONE`、清除 `@grade_reason`、调用 `sp_set_actor(NULL)`，检查角色、会话变量及 `v_me`。受保护操作先确认账号 ACTIVE，切换数据库角色并绑定可信 uid，再核对 `v_me`。绑定有效期为 15 分钟。连接取消、超时或清理失败时 SQLx 关闭连接。`app_session` 使用 MEMORY，连接再次使用前必须清理。业务事务应在回调内完成提交或回滚。
-6. 人员档案通过 `sp_person` 写入，审核通过 `sp_audit`，课程维护通过 `sp_course`，管理权限通过 `sp_right`。辅导员的排名功能需要数据库组确认 `final_adv` 对 `v_ranked` 的 `SELECT` 授权。正式部署前把《学业过程管理系统最终版.sql》的 A 段纳入隔离实例并核对实际 GRANT、角色激活、`sp_set_actor` 直接授权和 `v_ranked` 等视图权限。
+6. 人员档案通过 `sp_person` 写入，审核通过 `sp_audit`，课程维护通过 `sp_course`，管理权限通过 `sp_right`。`final_adv` 对 `v_ranked` 的 `SELECT` 已包含在 `database/05_roles.sql` 中，排名接口可以直接使用。
 
 ## 验证
 
 在 backend 执行 `cargo check --workspace`、`cargo clippy --workspace --all-targets -- -D warnings` 和 `cargo test --workspace`。仓库的 rustfmt.toml 使用 nightly 选项，格式检查使用 `cargo +nightly fmt --all -- --check`。
 
-默认测试使用内存账号 Repository、真实 Argon2id 和 JWT、Axum 请求以及单连接模拟。真实连接测试默认忽略。准备独立 MySQL 测试库（`scs_phase2_test`，由最终 SQL 的 A 段建立），创建与应用账号相同权限的测试账号，并准备两个不同的 ACTIVE 学生账号作为 actor 测试用户，然后执行：
+默认测试使用内存账号 Repository、真实 Argon2id 和 JWT、Axum 请求以及单连接模拟。真实连接测试默认忽略。准备独立 MySQL 测试库（可用 `01_schema.sql` 到 `06_seed.sql` 在一个隔离库中建立），创建与应用账号 `scs_app` 相同权限的测试账号，并准备两个不同的 ACTIVE 学生账号作为 actor 测试用户，然后执行：
 
 ```powershell
 $env:SCS_TEST_DATABASE_URL = 'mysql://user:password@127.0.0.1:3306/scs_phase2_test'
@@ -168,4 +168,4 @@ cargo test --lib auth::tests::mysql_registration_activation_and_audit_flow -- --
 cargo test --test admin_mysql -- --ignored --exact
 ```
 
-`mysql_actor_isolation` 检查同一条连接上的角色切换、身份绑定、会话变量清理、失败后清理和任务取消后更换连接。`mysql_registration_activation_and_audit_flow` 使用 A01 管理员和最终 SQL 的样例数据，覆盖首次设密、待审池、`sp_audit` 审核、学生学籍校验和审核后登录。`admin_mysql` 覆盖管理员建档、人员修改与停用、首次设密、审核、权限规则和课程维护。这些测试都会改动测试库数据，只应对隔离测试库执行。实际绑定过期、清理故障和批量业务接口仍需在完整隔离库继续验收。
+`mysql_actor_isolation` 检查同一条连接上的角色切换、身份绑定、会话变量清理、失败后清理和任务取消后更换连接。`mysql_registration_activation_and_audit_flow` 使用 A01 管理员和本目录脚本的样例数据，覆盖首次设密、待审池、`sp_audit` 审核、学生学籍校验和审核后登录。`admin_mysql` 覆盖管理员建档、人员修改与停用、首次设密、审核、权限规则和课程维护。这些测试都会改动测试库数据，只应对隔离测试库执行。实际绑定过期、清理故障和批量业务接口仍需在完整隔离库继续验收。

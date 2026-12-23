@@ -87,5 +87,5 @@ GET    /admin/reports/ratings
 认证、管理员接口、基础档案与排课、学生接口、教师接口、辅导员接口和管理员报表
 的请求字段、响应和错误码，以对应的 Phase2 至 Phase8 文档为准。
 
-辅导员排名依赖 final_adv 对 v_ranked 的 SELECT 授权；最终 SQL 未包含该授权，
-正式部署前需要数据库组补充，详见 Phase7-counselor.md。
+数据库安装脚本 `database/05_roles.sql` 已包含 final_adv 对 v_ranked 的 SELECT 授权，
+辅导员排名接口可以直接使用。

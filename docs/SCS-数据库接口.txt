@@ -100,7 +100,7 @@ grade_log：log_id, sid, oid, editor, changed_at, old_score, new_score,
 
 app_session：conn_id, uid, expires_at
   主码：conn_id；MEMORY 引擎，记录当前数据库连接与当前用户的对应关系。
-  uid 引用 account.uid；身份绑定有效期为 15 分钟。
+  uid 对应 account.uid（MEMORY 引擎不声明外键）；身份绑定有效期为 15 分钟。
 
 视图（24 个）
 -------------
@@ -197,7 +197,7 @@ au_score     修改成绩后自动写入 grade_log
 后端应用账号权限
 ----------------
 
-后端使用的单个应用数据库账号由项目组创建，权限分两层：
+后端使用的单个应用数据库账号由 `database/07_backend_account.sql` 创建，权限分两层：
 
 直接授予应用账号的权限：
 
@@ -208,7 +208,7 @@ au_score     修改成绩后自动写入 grade_log
 
 通过 final_* 角色获得的权限：
 
-- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以最终 SQL 的 GRANT 为准。
+- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以 `database/05_roles.sql` 的 GRANT 为准。
 - final_adm 对 major、cohort、term、room、offering、slot、prereq 的表级
   SELECT/INSERT/UPDATE/DELETE，以及 course 的 SELECT；用于管理员的档案和
   排课维护。
@@ -220,15 +220,16 @@ au_score     修改成绩后自动写入 grade_log
 说明
 ----
 
-- 数据库结构以最终 SQL 和数据库组最终确认的 DDL 为准；字段类型、索引和自增
+- 数据库结构以 `database/01_schema.sql` 及后续 02–07 脚本为准；字段类型、索引和自增
   方式以该定义为准。
-- 最终 SQL 中 final_adv 尚无 v_ranked 的 SELECT；辅导员排名接口直接读取
-  v_ranked。本地测试库已执行 `GRANT SELECT ON scs_phase2_test.v_ranked TO 'final_adv'`；
-  正式库需要数据库组执行 `GRANT SELECT ON study_final.v_ranked TO 'final_adv';`。
+- `final_adv` 对 `v_ranked` 的 `SELECT` 授权已包含在 `database/05_roles.sql` 中，
+  辅导员排名接口不依赖测试库临时授权。
 - final_adv 只有跟踪类视图权限，没有 student、account 等基础表权限。辅导员班级
   和学生名单基于 v_tracking 去重，只能看到至少有一条选课记录的本班学生；如果需
   要完整行政班名单，需要数据库组新增专用视图（例如 v_advisees）并授予 final_adv，
   或明确调整基础表授权。详见 docs/Phase7-counselor.md。
-- 样例脚本中的 ACTIVE 账号尚未设置密码哈希。首次设密接口只面向 PENDING 账号，
-  样例账号在应用登录前需由部署人员或数据库组初始化密码哈希。
+- 样例脚本中的 ACTIVE 账号尚未设置密码哈希。三个管理员 A01、A02、A03 可由部署
+  人员通过 `init-admin` 初始化密码；非管理员样例账号目前没有应用内设置密码的入口，
+  需要按首次设密流程新建账号或由部署人员初始化哈希。
+- 样例数据包含 A01、A02、A03 三个管理员，A02、A03 的权限少于 A01，用于演示权限管理。
 - 后端认证、登录态和 API 层的权限判断属于 Rust 后端职责。

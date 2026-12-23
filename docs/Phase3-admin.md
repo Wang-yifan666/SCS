@@ -104,7 +104,7 @@ resource_type 为 STU、TEA、ADV 或 COURSE。
 
 成功返回更新后的权限行。所有布尔值均必填。目标不是 ACTIVE ADM 时返回 400 `INVALID_INPUT`；给自己授权、或当前管理员在该资源上没有完整权限时返回 403 `FORBIDDEN`。没有删除权限行的接口，将三个权限位置为 false 即视为不授权。
 
-当前最终 SQL 的样例数据只有 A01 一个管理员，因此要实际演示给其他管理员授权，需要数据库组预先增加另一个 ACTIVE ADM 账号。
+样例数据包含 A01、A02、A03 三个 ACTIVE 管理员：A01 拥有全部资源权限，A02 拥有 STU、TEA、COURSE，A03 拥有 ADV、COURSE。管理员密码由部署人员通过 `init-admin` 初始化，因此可以直接演示给其他管理员授权的流程。
 
 ## 课程
 
