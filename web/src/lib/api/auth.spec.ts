@@ -93,4 +93,30 @@ describe('auth API', () => {
 		});
 		expect(result.must_change_password).toBe(false);
 	});
+
+	it('omits old_password for a forced first-login change', async () => {
+		let capturedBody = '';
+		const fetcher: typeof fetch = (_input, init) => {
+			capturedBody = requestBody(init);
+			return Promise.resolve(
+				jsonResponse({
+					code: 'OK',
+					message: 'Success',
+					data: {
+						uid: 'A01',
+						full_name: '管理员',
+						kind: 'ADM',
+						state: 'ACTIVE',
+						phone: null,
+						email: null,
+						must_change_password: false
+					}
+				})
+			);
+		};
+
+		await changePassword('token-1', null, 'Admin-pass-2026', fetcher);
+
+		expect(JSON.parse(capturedBody)).toEqual({ new_password: 'Admin-pass-2026' });
+	});
 });

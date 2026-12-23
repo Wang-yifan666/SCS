@@ -50,16 +50,18 @@
 
 		feedback = '';
 
-		if (!currentPassword) {
-			feedback = '请输入当前密码。';
-			return;
+		if (!user.must_change_password) {
+			if (!currentPassword) {
+				feedback = '请输入当前密码。';
+				return;
+			}
+			if (newPassword === currentPassword) {
+				feedback = '新密码不能与当前密码相同。';
+				return;
+			}
 		}
 		if ([...newPassword].length < 8 || [...newPassword].length > 128 || !newPassword.trim()) {
 			feedback = '新密码需为 8–128 个字符，且不能全为空白。';
-			return;
-		}
-		if (newPassword === currentPassword) {
-			feedback = '新密码不能与当前密码相同。';
 			return;
 		}
 		if (newPassword !== confirmPassword) {
@@ -70,7 +72,11 @@
 		submitting = true;
 
 		try {
-			const updated = await changePassword(token, currentPassword, newPassword);
+			const updated = await changePassword(
+				token,
+				user.must_change_password ? null : currentPassword,
+				newPassword
+			);
 			updateSessionUser(updated);
 			await goto(resolve(homePathFor(updated.kind)), { replaceState: true });
 		} catch (cause) {
@@ -148,22 +154,24 @@
 						novalidate
 						onsubmit={handleSubmit}
 					>
-						<div>
-							<label for="current-password" class="mb-2 block text-xs font-medium text-muted">
-								当前密码
-							</label>
-							<input
-								id="current-password"
-								name="current-password"
-								type={showPasswords ? 'text' : 'password'}
-								bind:value={currentPassword}
-								oninput={() => (feedback = '')}
-								disabled={submitting}
-								autocomplete="current-password"
-								placeholder="请输入当前密码"
-								class="h-12 w-full rounded-xl border border-line bg-midnight px-4 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
-							/>
-						</div>
+						{#if !user.must_change_password}
+							<div>
+								<label for="current-password" class="mb-2 block text-xs font-medium text-muted">
+									当前密码
+								</label>
+								<input
+									id="current-password"
+									name="current-password"
+									type={showPasswords ? 'text' : 'password'}
+									bind:value={currentPassword}
+									oninput={() => (feedback = '')}
+									disabled={submitting}
+									autocomplete="current-password"
+									placeholder="请输入当前密码"
+									class="h-12 w-full rounded-xl border border-line bg-midnight px-4 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+								/>
+							</div>
+						{/if}
 
 						<div>
 							<label for="new-password" class="mb-2 block text-xs font-medium text-muted">
@@ -243,7 +251,11 @@
 				</section>
 
 				<p class="mt-5 text-center text-[11px] leading-5 text-muted">
-					如果忘记当前密码，请联系管理员重置为默认初始密码。
+					{#if user.must_change_password}
+						首次改密不需要输入当前密码；如遇问题请联系管理员重置为默认初始密码。
+					{:else}
+						如果忘记当前密码，请联系管理员重置为默认初始密码。
+					{/if}
 				</p>
 			</main>
 		</div>

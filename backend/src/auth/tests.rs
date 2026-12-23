@@ -752,33 +752,16 @@ async fn must_change_password_gate_and_change_flow()
 	assert_eq!(body["data"]["must_change_password"], true);
 
 	let change = |old_password: &str, new_password: &str| json!({"old_password": old_password, "new_password": new_password});
+	let new_only = |new_password: &str| json!({"new_password": new_password});
+
+	// 首次登录/重置后的强制改密：不要求当前密码，但仍禁止沿用当前密码。
 	let (status, body) = c
-		.request(
-			"POST",
-			"/auth/change-password",
-			&admin,
-			change("wrong-password-2026", NEW_PASSWORD),
-		)
-		.await;
-	assert_eq!(status, 400);
-	assert_eq!(body["code"], "INVALID_CURRENT_PASSWORD");
-	let (status, body) = c
-		.request(
-			"POST",
-			"/auth/change-password",
-			&admin,
-			change(PASSWORD, PASSWORD),
-		)
+		.request("POST", "/auth/change-password", &admin, new_only(PASSWORD))
 		.await;
 	assert_eq!(status, 400);
 	assert_eq!(body["code"], "PASSWORD_UNCHANGED");
 	let (status, body) = c
-		.request(
-			"POST",
-			"/auth/change-password",
-			&admin,
-			change(PASSWORD, "short"),
-		)
+		.request("POST", "/auth/change-password", &admin, new_only("short"))
 		.await;
 	assert_eq!(status, 400);
 	assert_eq!(body["code"], "INVALID_INPUT");
@@ -788,21 +771,69 @@ async fn must_change_password_gate_and_change_flow()
 			"POST",
 			"/auth/change-password",
 			&admin,
-			change(PASSWORD, NEW_PASSWORD),
+			new_only(NEW_PASSWORD),
 		)
 		.await;
 	assert_eq!(status, 200, "{body}");
 	assert_eq!(body["data"]["must_change_password"], false);
 	assert_eq!(c.get(LIST, &admin).await.0, 200);
 
-	let (status, body) = c.post(LOGIN, json!({"uid":"a","password":PASSWORD})).await;
-	assert_eq!(status, 401);
-	assert_eq!(body["code"], "INVALID_CREDENTIALS");
+	// 已完成首次改密后的主动改密：仍必须提供并验证当前密码。
+	const FINAL_PASSWORD: &str = "final-password-2026";
 	let (status, body) = c
-		.post(LOGIN, json!({"uid":"a","password":NEW_PASSWORD}))
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			new_only(FINAL_PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "INVALID_CURRENT_PASSWORD");
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change("wrong-password-2026", FINAL_PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "INVALID_CURRENT_PASSWORD");
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change(NEW_PASSWORD, NEW_PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "PASSWORD_UNCHANGED");
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change(NEW_PASSWORD, FINAL_PASSWORD),
+		)
 		.await;
 	assert_eq!(status, 200, "{body}");
-	assert_eq!(body["data"]["user"]["must_change_password"], false);
+	assert_eq!(body["data"]["must_change_password"], false);
+
+	for (password, expected_status) in [(PASSWORD, 401), (NEW_PASSWORD, 401), (FINAL_PASSWORD, 200)]
+	{
+		let (status, body) = c.post(LOGIN, json!({"uid":"a","password":password})).await;
+		assert_eq!(status, expected_status, "{body}");
+		if status == 200
+		{
+			assert_eq!(body["data"]["user"]["must_change_password"], false);
+		}
+		else
+		{
+			assert_eq!(body["code"], "INVALID_CREDENTIALS");
+		}
+	}
 }
 
 #[tokio::test]

@@ -95,7 +95,7 @@ async fn mysql_initial_password_forced_change_and_reset_flow()
 		"POST",
 		"/auth/change-password",
 		Some(&admin),
-		Some(json!({"old_password":"STGU@A01","new_password":ADMIN_PASSWORD})),
+		Some(json!({"new_password":ADMIN_PASSWORD})),
 	)
 	.await;
 	assert_eq!(status, 200, "{body}");
@@ -159,14 +159,9 @@ async fn mysql_initial_password_forced_change_and_reset_flow()
 	assert_eq!(status, 403, "{body}");
 	assert_eq!(body["code"], "PASSWORD_CHANGE_REQUIRED");
 
-	for (old_password, new_password, expected_code) in [
-		(
-			"wrong-password-2026",
-			TEACHER_PASSWORD,
-			"INVALID_CURRENT_PASSWORD",
-		),
-		(&initial_password, &initial_password, "PASSWORD_UNCHANGED"),
-		(&initial_password, "short", "INVALID_INPUT"),
+	for (new_password, expected_code) in [
+		(initial_password.as_str(), "PASSWORD_UNCHANGED"),
+		("short", "INVALID_INPUT"),
 	]
 	{
 		let (status, body) = request(
@@ -174,7 +169,7 @@ async fn mysql_initial_password_forced_change_and_reset_flow()
 			"POST",
 			"/auth/change-password",
 			Some(&teacher),
-			Some(json!({"old_password":old_password,"new_password":new_password})),
+			Some(json!({"new_password":new_password})),
 		)
 		.await;
 		assert_eq!(status, 400, "{body}");
@@ -185,13 +180,24 @@ async fn mysql_initial_password_forced_change_and_reset_flow()
 		"POST",
 		"/auth/change-password",
 		Some(&teacher),
-		Some(json!({"old_password":initial_password,"new_password":TEACHER_PASSWORD})),
+		Some(json!({"new_password":TEACHER_PASSWORD})),
 	)
 	.await;
 	assert_eq!(status, 200, "{body}");
 	assert_eq!(body["data"]["must_change_password"], false);
 	let (status, body) = request(&router, "GET", "/teacher/offerings", Some(&teacher), None).await;
 	assert_eq!(status, 200, "{body}");
+	// 完成首次改密后，主动改密仍然必须提供当前密码。
+	let (status, body) = request(
+		&router,
+		"POST",
+		"/auth/change-password",
+		Some(&teacher),
+		Some(json!({"new_password":"Teacher-pass-2027"})),
+	)
+	.await;
+	assert_eq!(status, 400, "{body}");
+	assert_eq!(body["code"], "INVALID_CURRENT_PASSWORD");
 	let (status, body) = request(
 		&router,
 		"POST",

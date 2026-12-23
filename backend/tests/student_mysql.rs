@@ -177,7 +177,7 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 		"POST",
 		"/auth/change-password",
 		Some(&student),
-		Some(json!({"old_password":initial_password,"new_password":STUDENT_PASSWORD})),
+		Some(json!({"new_password":STUDENT_PASSWORD})),
 	)
 	.await;
 	assert_eq!(status, 200, "{body}");

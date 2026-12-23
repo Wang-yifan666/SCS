@@ -17,7 +17,8 @@ POST   /admin/registrations/{uid}/reject
 - 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）；默认初始密码为 STGU@<uid>。
 - 管理员审核通过后，用户用初始密码登录；登录响应带 must_change_password=true。
 - 改密前只允许 GET /users/me 和 POST /auth/change-password，其他接口返回 403 PASSWORD_CHANGE_REQUIRED。
-- POST /auth/change-password 接收 {"old_password","new_password"}；成功后原令牌可继续访问业务接口。
+- 首次登录/重置后的强制改密只提交 {"new_password"}，不需要当前密码；改密后主动修改密码需提交 {"old_password","new_password"}。
+- 改密成功后原令牌可继续访问业务接口。
 - 样例账号的初始密码由部署命令 init-accounts 写入；旧 POST /auth/register 只处理无初始密码的历史 PENDING 账号。
 - 审核池只返回已经设置密码的 PENDING 账号；审核通过 sp_audit 完成。
 

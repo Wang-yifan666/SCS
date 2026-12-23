@@ -84,7 +84,7 @@ HTTP 201
 
 `POST /api/v1/admin/people/{uid}/reset-password`
 
-无请求体。把目标账号的密码恢复为默认初始密码 `STGU@uid`，并将 `must_change_password` 置为 1。目标账号已登录的旧会话在下一次请求时会被强制改密拦截。
+无请求体。把目标账号的密码恢复为默认初始密码 `STGU@uid`，并将 `must_change_password` 置为 1。目标账号已登录的旧会话在下一次请求时会被强制改密拦截；用户重新用初始密码登录后，改密页不再要求输入当前密码，只需设置并确认新密码。
 
 - 成功返回更新后的资料，格式同“新建人员”的 data；其中 `must_change_password` 为 true。
 - 只能重置非 ADM 账号；目标是 ADM 时返回 403 `FORBIDDEN`。

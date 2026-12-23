@@ -78,19 +78,15 @@ test('forces an initial-password change before entering the workbench', async ({
 
 	await expect(page).toHaveURL('/change-password');
 	await expect(page.getByRole('heading', { name: '请修改初始密码', level: 1 })).toBeVisible();
-	await expect(page.getByLabel('当前密码', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('当前密码', { exact: true })).toHaveCount(0);
 
-	await page.getByLabel('当前密码', { exact: true }).fill('STGU@2501');
 	await page.getByLabel('新密码', { exact: true }).fill('Student-pass-2026');
 	await page.getByLabel('确认新密码', { exact: true }).fill('Student-pass-2026');
 	await page.getByRole('button', { name: '确认修改', exact: true }).click();
 
 	await expect(page).toHaveURL('/dashboard');
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('欢迎回来');
-	expect(changeBody).toEqual({
-		old_password: 'STGU@2501',
-		new_password: 'Student-pass-2026'
-	});
+	expect(changeBody).toEqual({ new_password: 'Student-pass-2026' });
 });
 
 test('redirects to the password page when the server reports a pending forced change', async ({

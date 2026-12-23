@@ -69,14 +69,23 @@ HTTP 200 示例中的令牌为占位文本：
 
 `POST /api/v1/auth/change-password`
 
+首次登录（`must_change_password=1`，包括管理员重置密码后的下一次登录）只需要提交新密码，不再要求输入当前密码：
+
 ```json
-{"old_password":"STGU@2501","new_password":"Example-only-2026"}
+{"new_password":"Example-only-2026"}
+```
+
+完成首次改密后，用户主动修改密码仍必须提供当前密码：
+
+```json
+{"old_password":"Student-pass-2026","new_password":"Example-only-2027"}
 ```
 
 - 需要有效的 ACTIVE 令牌；待改密账号可以调用。
-- 校验当前密码、旧新不能相同，且新密码满足 8–128 字符策略。
+- 强制改密：初始密码登录已经证明持有当前密码，服务端不再要求或校验当前密码；如果请求仍携带 `old_password`，会被忽略（兼容旧客户端）。新密码依然不能与当前密码相同（服务端用当前哈希校验），否则返回 400 `PASSWORD_UNCHANGED`。
+- 主动改密（`must_change_password=0`）：必须提供并验证当前密码；缺失或错误返回 400 `INVALID_CURRENT_PASSWORD`，新旧相同返回 400 `PASSWORD_UNCHANGED`。
+- 新密码满足 8–128 字符策略，否则返回 400 `INVALID_INPUT`。
 - 成功后写入新哈希、将 `must_change_password` 置为 0，并返回更新后的 `Profile`；原令牌继续有效，后续业务请求恢复正常。
-- 当前密码错误返回 400 `INVALID_CURRENT_PASSWORD`；新旧相同返回 400 `PASSWORD_UNCHANGED`；新密码不合法返回 400 `INVALID_INPUT`。
 - 账号已被停用或密码已被并发修改时，条件更新失败，不会覆盖新密码。
 
 ## 遗留首次设密入口
@@ -127,7 +136,7 @@ HTTP 200 示例中的令牌为占位文本：
 | HTTP | code | 含义 |
 | --- | --- | --- |
 | 400 | INVALID_INPUT | 请求格式、字段、分页或新密码策略错误 |
-| 400 | INVALID_CURRENT_PASSWORD | 改密时当前密码错误 |
+| 400 | INVALID_CURRENT_PASSWORD | 主动改密时当前密码缺失或错误 |
 | 400 | PASSWORD_UNCHANGED | 新密码与当前密码相同 |
 | 401 | INVALID_CREDENTIALS | 账号或密码错误 |
 | 401 | UNAUTHORIZED | 令牌缺失、无效、过期或身份已失效 |
@@ -184,4 +193,4 @@ cargo test --test admin_mysql -- --ignored --exact
 cargo test --test password_mysql -- --ignored --exact
 ```
 
-`mysql_actor_isolation` 检查同一条连接上的角色切换、身份绑定、会话变量清理、失败后清理和任务取消后更换连接。`mysql_registration_activation_and_audit_flow` 使用 A01 管理员，覆盖遗留空哈希账号的首次设密、待审池、`sp_audit` 审核、学生学籍校验和审核后登录。`password_mysql` 覆盖默认初始密码、`init-accounts`、首次登录强制改密、中间件拦截、改密前后的密码校验、管理员重置密码和管理员账号拒绝重置；同时要求 A01 能通过 `STGU@A01` 首次登录并改密。`admin_mysql` 覆盖管理员建档、修改、停用、审核、权限规则和课程维护。这些测试都会改动测试库数据，只应对隔离测试库执行。
+`mysql_actor_isolation` 检查同一条连接上的角色切换、身份绑定、会话变量清理、失败后清理和任务取消后更换连接。`mysql_registration_activation_and_audit_flow` 使用 A01 管理员，覆盖遗留空哈希账号的首次设密、待审池、`sp_audit` 审核、学生学籍校验和审核后登录。`password_mysql` 覆盖默认初始密码、`init-accounts`、首次登录强制改密（不提交当前密码）、改密后的主动改密（仍要求当前密码）、中间件拦截、改密前后的密码校验、管理员重置密码和管理员账号拒绝重置；同时要求 A01 能通过 `STGU@A01` 首次登录并改密。`admin_mysql` 覆盖管理员建档、修改、停用、审核、权限规则和课程维护。这些测试都会改动测试库数据，只应对隔离测试库执行。

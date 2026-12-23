@@ -119,7 +119,8 @@ pub(crate) struct Login
 #[serde(deny_unknown_fields)]
 pub(crate) struct ChangePassword
 {
-	old_password: String,
+	// 首次登录（must_change_password=1）只要求新密码；主动改密时仍要求当前密码。
+	old_password: Option<String>,
 	new_password: String,
 }
 
@@ -324,28 +325,54 @@ impl AuthService
 		input: ChangePassword,
 	) -> Result<Profile>
 	{
-		password::validate(&input.new_password)?;
-		if input.old_password == input.new_password
-		{
-			return Err(AppError::PasswordUnchanged);
-		}
-		if password::validate_login(&input.old_password).is_err()
-		{
-			return Err(AppError::InvalidCurrentPassword);
-		}
+		let ChangePassword {
+			old_password,
+			new_password,
+		} = input;
+		password::validate(&new_password)?;
+
 		let account = self
 			.accounts
 			.credentials(user.uid())
 			.await?
 			.ok_or(AppError::Unauthorized)?;
 		let hash = account.password_hash.ok_or(AppError::Unauthorized)?;
-		if password::verify(input.old_password, Some(hash.clone()))
-			.await
-			.is_err()
+
+		if user.must_change_password()
 		{
-			return Err(AppError::InvalidCurrentPassword);
+			// 初始密码登录已经证明持有当前密码，首次改密不再要求再次输入；
+			// 但仍禁止把新密码设成当前密码（例如原样保留初始密码）。
+			if password::verify(new_password.clone(), Some(hash.clone()))
+				.await
+				.is_ok()
+			{
+				return Err(AppError::PasswordUnchanged);
+			}
 		}
-		let new_hash = password::hash(input.new_password).await?;
+		else
+		{
+			let Some(old_password) = old_password
+			else
+			{
+				return Err(AppError::InvalidCurrentPassword);
+			};
+			if old_password == new_password
+			{
+				return Err(AppError::PasswordUnchanged);
+			}
+			if password::validate_login(&old_password).is_err()
+			{
+				return Err(AppError::InvalidCurrentPassword);
+			}
+			if password::verify(old_password, Some(hash.clone()))
+				.await
+				.is_err()
+			{
+				return Err(AppError::InvalidCurrentPassword);
+			}
+		}
+
+		let new_hash = password::hash(new_password).await?;
 		self.accounts
 			.change_password(user.uid(), &hash, new_hash)
 			.await

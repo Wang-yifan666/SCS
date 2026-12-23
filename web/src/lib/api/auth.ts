@@ -39,14 +39,17 @@ export function getMe(token: string, fetcher: typeof fetch = fetch): Promise<Pro
 
 export function changePassword(
 	token: string,
-	oldPassword: string,
+	oldPassword: string | null,
 	newPassword: string,
 	fetcher: typeof fetch = fetch
 ): Promise<Profile> {
 	return apiRequest<Profile>('/auth/change-password', {
 		method: 'POST',
 		token,
-		body: { old_password: oldPassword, new_password: newPassword },
+		body:
+			oldPassword === null
+				? { new_password: newPassword }
+				: { old_password: oldPassword, new_password: newPassword },
 		fetcher
 	});
 }
