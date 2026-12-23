@@ -297,7 +297,7 @@
 						人员管理
 					</h1>
 					<p class="mt-3 max-w-2xl text-sm leading-6 text-muted">
-						新建人员会自动写入默认初始密码；审核通过后，用户首次登录必须先改密。管理员可以在这里审核申请、重置密码和停用账号。
+						新建人员会自动写入默认初始密码。
 					</p>
 				</div>
 
@@ -336,9 +336,6 @@
 						<h2 id="create-person-heading" class="text-lg font-semibold text-foreground">
 							新建人员
 						</h2>
-						<p class="mt-2 text-xs leading-5 text-muted">
-							学生、教师、辅导员账号由管理员建立。新账号为待审核状态，不能立即登录。
-						</p>
 
 						<form
 							class="mt-5 space-y-4"
@@ -472,7 +469,7 @@
 									人员列表
 								</h2>
 								<p class="mt-1 text-xs text-muted">
-									共 <span class="font-medium text-foreground">{total}</span> 人；审核通过后用户首次登录需改密。
+									共 <span class="font-medium text-foreground">{total}</span> 人。
 								</p>
 							</div>
 						</div>
@@ -670,10 +667,6 @@
 										{/each}
 									</tbody>
 								</table>
-								<p class="mt-4 text-[11px] leading-5 text-muted">
-									列表最多显示前 100
-									条。重置密码不会改变姓名、行政班或账号状态；管理员账号不能在此重置或停用。
-								</p>
 							{/if}
 						</div>
 					</section>
