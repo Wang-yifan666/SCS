@@ -1,6 +1,6 @@
 # 辅导员：班级跟踪、预警、排名和奖学金候选
 
-本文件记录辅导员端接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADV 访问；后端以 `final_adv` 角色读取跟踪、统计、预警、排名和奖学金视图，所有数据都限制在 `advisor` 为当前账号的行政班内。
+本文件记录辅导员端接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADV 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_adv` 角色读取跟踪、统计、预警、排名和奖学金视图，所有数据都限制在 `advisor` 为当前账号的行政班内。
 
 ## 数据库前置条件
 

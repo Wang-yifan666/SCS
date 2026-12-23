@@ -7,8 +7,9 @@ USE study_final;
 -- --------------------------------------------
 
 -- 数据均为虚构。初始账号尚未设置应用密码。
--- A02、A03 用于演示非超级管理员的权限管理；密码由部署人员用
--- backend 的 init-admin 命令分别初始化（见 database/README.md）。
+-- 安装 01-07 后执行 backend 的 init-accounts 命令，为全部空哈希账号写入
+-- 默认初始密码 STGU@uid 并置 must_change_password=1（见 database/README.md）。
+-- A02、A03 用于演示非超级管理员的权限管理。
 START TRANSACTION;
 
 INSERT INTO account(uid, full_name, kind, state) VALUES

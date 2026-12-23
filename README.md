@@ -19,9 +19,9 @@ SCS（Student Course System，学生课程系统）是数据库课程设计的�
 ```
 ## 本地启动
 
-后端启动前，先按 [database/README.md](database/README.md) 在 MySQL 8 中执行数据库安装和授权脚本，
-再将根目录的 `.env.example` 复制为 `.env`，填写 `scs_app` 的
-`DATABASE_URL` 和随机生成的 `JWT_SECRET`。人员由管理员预建，注册接口只给待审账号首次设置密码，
+后端启动前，先按 [database/README.md](database/README.md) 在 MySQL 8 中执行数据库安装、授权和
+`init-accounts` 初始密码初始化，再将根目录的 `.env.example` 复制为 `.env`，填写 `scs_app` 的
+`DATABASE_URL` 和随机生成的 `JWT_SECRET`。所有账号默认初始密码为 `STGU@uid`，首次登录必须改密；
 管理员审核调用 `sp_audit`。人员、权限和课程的管理接口见[管理员接口](docs/Phase3-admin.md)，
 专业、行政班、学期、教室、教学班、排课和先修关系见[基础档案与排课](docs/Phase4-scheduling.md)，
 学生选课、课表、评价和联系方式见[学生接口](docs/Phase5-student.md)，

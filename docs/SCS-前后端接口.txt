@@ -4,25 +4,29 @@ SCS 最小接口
 前缀：/api/v1
 
 认证
-POST   /auth/register
 POST   /auth/login
+POST   /auth/change-password
 GET    /users/me
+POST   /auth/register（遗留兼容入口）
 GET    /admin/registrations
 POST   /admin/registrations/{uid}/approve
 POST   /admin/registrations/{uid}/reject
-以上认证与审核接口详见 Phase2-auth.md。
+以上认证、初始密码、强制改密与审核接口详见 Phase2-auth.md。
 
 当前账号流程：
-- 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）。
-- POST /auth/register 只接收 {"uid","password"}，用于给已有的 PENDING 账号首次设置密码；
-  不再新建账号，也不再接收 full_name、kind、phone、email。
-- 审核池只返回已经设密的 PENDING 账号；审核通过 sp_audit 完成。
+- 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）；默认初始密码为 STGU@<uid>。
+- 管理员审核通过后，用户用初始密码登录；登录响应带 must_change_password=true。
+- 改密前只允许 GET /users/me 和 POST /auth/change-password，其他接口返回 403 PASSWORD_CHANGE_REQUIRED。
+- POST /auth/change-password 接收 {"old_password","new_password"}；成功后原令牌可继续访问业务接口。
+- 样例账号的初始密码由部署命令 init-accounts 写入；旧 POST /auth/register 只处理无初始密码的历史 PENDING 账号。
+- 审核池只返回已经设置密码的 PENDING 账号；审核通过 sp_audit 完成。
 
 管理员（已实现，详见 Phase3-admin.md）
 GET    /admin/people
 POST   /admin/people
 PATCH  /admin/people/{uid}
 POST   /admin/people/{uid}/disable
+POST   /admin/people/{uid}/reset-password
 GET    /admin/rights
 PUT    /admin/rights/{admin_id}/{resource_type}
 GET    /admin/courses

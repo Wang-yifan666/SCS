@@ -3,6 +3,7 @@ use axum::http::header::AUTHORIZATION;
 use axum::middleware::Next;
 use axum::response::Response;
 
+use crate::API_PREFIX;
 use crate::auth::{AuthUser, Role};
 use crate::error::AppError;
 use crate::state::AppState;
@@ -27,8 +28,23 @@ pub(crate) async fn authenticate(
 		return Err(AppError::Unauthorized);
 	}
 	let user = state.auth.authenticate(token).await?;
+	if user.must_change_password() && !password_change_allowed(&request)
+	{
+		return Err(AppError::PasswordChangeRequired);
+	}
 	request.extensions_mut().insert(user);
 	Ok(next.run(request).await)
+}
+
+fn password_change_allowed(request: &Request) -> bool
+{
+	let path = request.uri().path();
+	let path = path.strip_prefix(API_PREFIX).unwrap_or(path);
+	let path = path.trim_end_matches('/');
+	matches!(
+		(request.method().as_str(), path),
+		("GET", "/users/me") | ("POST", "/auth/change-password")
+	)
 }
 
 pub(crate) async fn require_role(

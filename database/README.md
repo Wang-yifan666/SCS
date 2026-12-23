@@ -39,7 +39,30 @@ mysql -u root -p --default-character-set=utf8mb4 --execute="source database/06_s
 mysql -u root -p --default-character-set=utf8mb4 --execute="source database/07_backend_account.sql"
 ```
 
-`scs_app` 在业务上拥有四个 `final_*` 角色，但没有 MySQL 级的 `ALL PRIVILEGES`；否则会绕过角色和视图授权。数据库安装仍由 DBA/root 账号执行。若后端和 MySQL 不在同一台机器，请把 `07_backend_account.sql` 中的主机 `127.0.0.1` 改成实际来源地址。
+`scs_app` 在业务上拥有四个 `final_*` 角色，但没有 MySQL 级的 `ALL PRIVILEGES`；否则会绕过角色和权限授权。数据库安装仍由 DBA/root 账号执行。若后端和 MySQL 不在同一台机器，请把 `07_backend_account.sql` 中的主机 `127.0.0.1` 改成实际来源地址。
+
+## 默认初始密码与强制改密
+
+所有账号的默认初始密码为：
+
+```text
+STGU@<uid>
+```
+
+例如 `STGU@2501`、`STGU@T01`、`STGU@A01`。管理员新建学生、教师、辅导员时，后端会自动写入 `Argon2(STGU@uid)` 并把 `must_change_password` 置为 1；账号仍为 PENDING，需先审核通过，首次登录后再强制改密。
+
+首次安装完成 `01`–`07` 后，在 `backend` 目录执行一次部署初始化命令，把样例数据的空密码账号（含 A01–A03、教师、辅导员和全部学生）统一设为默认初始密码：
+
+```powershell
+$env:SCS_BOOTSTRAP_DATABASE_URL = 'mysql://scs_app:修改后的密码@127.0.0.1:3306/study_final'
+cargo run --bin init-accounts
+```
+
+- 该命令只处理 `password_hash IS NULL` 的账号，不覆盖已经设置的密码；可重复执行。
+- 初始化后所有样例账号都可用 `STGU@uid` 登录，首次登录必须改密；改密前业务接口返回 403 `PASSWORD_CHANGE_REQUIRED`。
+- 执行 `09_expand_demo.sql` 后会新增一批样例账号，需要再次运行 `init-accounts`。
+- 旧的 `init-admin` 命令保留为可选入口：需要给管理员设置自定义密码时使用；它同样会把 `must_change_password` 置为 1。
+- 旧的 `POST /auth/register` 首次设密入口保留为兼容路径，只适用于没有初始密码的 PENDING 账号；默认流程不依赖它。
 
 ## 管理员与演示数据
 
@@ -49,18 +72,7 @@ mysql -u root -p --default-character-set=utf8mb4 --execute="source database/07_b
 - `A02`：拥有 STU、TEA、COURSE 权限；
 - `A03`：拥有 ADV、COURSE 权限。
 
-三个管理员初始都没有应用密码。其密码只能通过后端部署命令初始化（命令会从终端隐藏输入），在 `backend` 目录分别为每个账号执行：
-
-```powershell
-$env:SCS_BOOTSTRAP_DATABASE_URL = 'mysql://scs_app:修改后的密码@127.0.0.1:3306/study_final'
-cargo run --bin init-admin -- A01
-cargo run --bin init-admin -- A02
-cargo run --bin init-admin -- A03
-```
-
-该命令只更新 ACTIVE 管理员账号为空的密码哈希。使用完可清除这个临时环境变量。
-
-学生、教师、辅导员样例账号（如 `2501`、`T01`、`F01`）同样没有应用密码。当前应用流程中，学生、教师、辅导员账号由管理员建档为 PENDING 后，由本人通过首次设密接口设置密码，再由管理员审核。目前没有为已激活的非管理员样例账号设置密码的应用接口；直接使用这些 ACTIVE 样例账号登录前，需要由部署人员补密码哈希（仅用于本地演示）。
+三个管理员与全部样例账号的初始密码都是 `STGU@uid`，由上面的 `init-accounts` 命令写入。首次登录后必须先改密，才能进入管理员或业务工作台。`init-admin` 只作为需要自定义管理员密码时的补充方式，不再要求逐个管理员执行。
 
 ## 演示测试与报告查询
 

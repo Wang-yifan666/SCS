@@ -51,8 +51,9 @@ BEGIN
 END$$
 
 -- 05  维护人员档案  sp_person
+-- ADD 必须携带初始密码哈希；PWD 只重置密码并再次要求改密；EDIT/DEL 忽略密码哈希。
 CREATE PROCEDURE sp_person(IN op VARCHAR(8), IN p VARCHAR(20), IN k VARCHAR(8),
-    IN nm VARCHAR(40), IN cl VARCHAR(12))
+    IN nm VARCHAR(40), IN cl VARCHAR(12), IN pwd_hash VARCHAR(255))
 BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -60,13 +61,30 @@ BEGIN
         RESIGNAL;
     END;
     START TRANSACTION;
-    CALL check_right(k, op);
+    IF op = 'PWD' THEN
+        CALL check_right(k, 'EDIT');
+    ELSE
+        CALL check_right(k, op);
+    END IF;
     IF k NOT IN ('STU','TEA','ADV') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '类型错误';
     END IF;
     IF op = 'ADD' THEN
-        INSERT INTO account(uid, full_name, kind) VALUES(p, nm, k);
+        IF pwd_hash IS NULL OR pwd_hash = '' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '初始密码不能为空';
+        END IF;
+        INSERT INTO account(uid, password_hash, must_change_password, full_name, kind)
+        VALUES(p, pwd_hash, 1, nm, k);
         IF k = 'STU' THEN INSERT INTO student VALUES(p, cl); END IF;
+    ELSEIF op = 'PWD' THEN
+        IF NOT EXISTS(SELECT 1 FROM account WHERE uid = p AND kind = k) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '人员不存在';
+        END IF;
+        IF pwd_hash IS NULL OR pwd_hash = '' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '初始密码不能为空';
+        END IF;
+        UPDATE account SET password_hash = pwd_hash, must_change_password = 1
+        WHERE uid = p AND kind = k;
     ELSE
         IF NOT EXISTS(SELECT 1 FROM account WHERE uid = p AND kind = k) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '人员不存在'; END IF;

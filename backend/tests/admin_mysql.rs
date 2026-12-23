@@ -64,6 +64,10 @@ async fn mysql_admin_people_rights_and_course_flow()
 	bootstrap::initialize(&url, "A01", "Admin-pass-2026".into())
 		.await
 		.unwrap();
+	sqlx::query("UPDATE account SET must_change_password=0 WHERE uid='A01'")
+		.execute(&pool)
+		.await
+		.unwrap();
 	let router = app(AppState::new(config, pool.clone()));
 
 	let (status, body) = request(
@@ -95,6 +99,7 @@ async fn mysql_admin_people_rights_and_course_flow()
 	assert_eq!(body["data"]["kind"], "TEA");
 	assert_eq!(body["data"]["state"], "PENDING");
 	assert_eq!(body["data"]["cid"], Value::Null);
+	assert_eq!(body["data"]["must_change_password"], true);
 	let (status, body) = request(
 		&router,
 		"POST",
@@ -140,19 +145,6 @@ async fn mysql_admin_people_rights_and_course_flow()
 	assert_eq!(status, 409, "{body}");
 	assert_eq!(body["code"], "UID_EXISTS");
 
-	for uid in [&teacher_uid, &student_uid]
-	{
-		let (status, body) = request(
-			&router,
-			"POST",
-			"/auth/register",
-			None,
-			Some(json!({"uid":uid,"password":"User-pass-2026"})),
-		)
-		.await;
-		assert_eq!(status, 200, "{body}");
-		assert_eq!(body["data"]["state"], "PENDING");
-	}
 	let (status, body) = request(
 		&router,
 		"GET",

@@ -115,6 +115,14 @@ pub(crate) struct Login
 	password: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ChangePassword
+{
+	old_password: String,
+	new_password: String,
+}
+
 #[derive(Clone, Serialize)]
 pub(crate) struct Profile
 {
@@ -124,6 +132,13 @@ pub(crate) struct Profile
 	state: Status,
 	phone: Option<String>,
 	email: Option<String>,
+	must_change_password: bool,
+}
+
+/// 所有账号的默认初始密码。
+pub(crate) fn initial_password(uid: &str) -> String
+{
+	format!("STGU@{uid}")
 }
 
 // Never serialize the credentials read from account.
@@ -211,6 +226,11 @@ impl AuthUser
 		}
 		Ok(())
 	}
+
+	pub(crate) fn must_change_password(&self) -> bool
+	{
+		self.0.must_change_password
+	}
 }
 
 #[async_trait]
@@ -219,6 +239,12 @@ pub(crate) trait Accounts: Send + Sync
 	async fn activate(&self, uid: &str, hash: String) -> Result<Profile>;
 	async fn credentials(&self, uid: &str) -> Result<Option<Account>>;
 	async fn active(&self, uid: &str, role: Role) -> Result<Profile>;
+	async fn change_password(
+		&self,
+		uid: &str,
+		expected_hash: &str,
+		new_hash: String,
+	) -> Result<Profile>;
 	async fn pending(&self, admin: &AuthUser, filter: Filter) -> Result<Page>;
 	// Revalidate the actor and resource rights and transition PENDING exactly once.
 	async fn review(&self, admin: &AuthUser, uid: &str, decision: Decision) -> Result<Profile>;
@@ -263,7 +289,7 @@ impl AuthService
 	pub(crate) async fn login(&self, input: Login) -> Result<Session>
 	{
 		validate_uid(&input.uid)?;
-		password::validate(&input.password)?;
+		password::validate_login(&input.password)?;
 		let mut account = self.accounts.credentials(&input.uid).await?;
 		let hash = account.as_mut().and_then(|a| a.password_hash.take());
 		password::verify(input.password, hash).await?;
@@ -290,6 +316,39 @@ impl AuthService
 		let (uid, role) = self.tokens.verify(bearer)?;
 		let user = self.accounts.active(&uid, role).await?;
 		Ok(AuthUser(user))
+	}
+
+	pub(crate) async fn change_password(
+		&self,
+		user: &AuthUser,
+		input: ChangePassword,
+	) -> Result<Profile>
+	{
+		password::validate(&input.new_password)?;
+		if input.old_password == input.new_password
+		{
+			return Err(AppError::PasswordUnchanged);
+		}
+		if password::validate_login(&input.old_password).is_err()
+		{
+			return Err(AppError::InvalidCurrentPassword);
+		}
+		let account = self
+			.accounts
+			.credentials(user.uid())
+			.await?
+			.ok_or(AppError::Unauthorized)?;
+		let hash = account.password_hash.ok_or(AppError::Unauthorized)?;
+		if password::verify(input.old_password, Some(hash.clone()))
+			.await
+			.is_err()
+		{
+			return Err(AppError::InvalidCurrentPassword);
+		}
+		let new_hash = password::hash(input.new_password).await?;
+		self.accounts
+			.change_password(user.uid(), &hash, new_hash)
+			.await
 	}
 
 	pub(crate) async fn pending(&self, admin: &AuthUser, filter: Filter) -> Result<Page>

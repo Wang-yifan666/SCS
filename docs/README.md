@@ -1,7 +1,7 @@
 # 文档
 
 - [前后端接口契约](SCS-前后端接口.txt)
-- [认证、首次设密、审核与部署](Phase2-auth.md)
+- [认证、初始密码、强制改密与审核](Phase2-auth.md)
 - [管理员：人员、权限与课程](Phase3-admin.md)
 - [管理员：基础档案与排课](Phase4-scheduling.md)
 - [学生：选课、课表、评价和联系方式](Phase5-student.md)

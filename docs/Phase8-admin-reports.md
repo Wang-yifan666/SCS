@@ -1,6 +1,6 @@
 # 管理员：报表与改分日志
 
-本文件记录管理员报表接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADM 访问；后端以 `final_adm` 角色读取 `v_choices`、`v_saturation`、`v_work`、`v_room_use`、`v_ratings`、`v_changes`。
+本文件记录管理员报表接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADM 访问；若管理员尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_adm` 角色读取 `v_choices`、`v_saturation`、`v_work`、`v_room_use`、`v_ratings`、`v_changes`。
 
 这些报表接口只要求管理员身份，不再按 `manage_right` 细分；`manage_right` 仍只用于人员、课程等业务维护过程。
 

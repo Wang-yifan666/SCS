@@ -59,6 +59,27 @@ impl Accounts for MockAccounts
 		active(&self.0.lock().unwrap(), uid, role)
 	}
 
+	async fn change_password(
+		&self,
+		uid: &str,
+		expected_hash: &str,
+		new_hash: String,
+	) -> Result<Profile>
+	{
+		let mut rows = self.0.lock().unwrap();
+		let target = rows
+			.get_mut(uid)
+			.filter(|r| r.account.profile.state == Status::Active)
+			.ok_or(AppError::Unauthorized)?;
+		if target.account.password_hash.as_deref() != Some(expected_hash)
+		{
+			return Err(AppError::InvalidCurrentPassword);
+		}
+		target.account.password_hash = Some(new_hash);
+		target.account.profile.must_change_password = false;
+		Ok(target.account.profile.clone())
+	}
+
 	async fn pending(&self, admin: &AuthUser, f: Filter) -> Result<Page>
 	{
 		let rows = self.0.lock().unwrap();
@@ -174,6 +195,7 @@ impl Client
 			state: status,
 			phone: None,
 			email: None,
+			must_change_password: false,
 		};
 		let token = token::Tokens::new(&self.secret).issue(&profile).unwrap();
 		self.db.0.lock().unwrap().insert(
@@ -199,6 +221,26 @@ impl Client
 		self.seed_account(uid, kind, status, None)
 	}
 
+	async fn seed_with_password(
+		&self,
+		uid: &str,
+		kind: Role,
+		password: &str,
+		must_change_password: bool,
+	) -> String
+	{
+		let hash = password::hash(password.to_owned()).await.unwrap();
+		let token = self.seed_account(uid, kind, Status::Active, Some(hash));
+		let mut rows = self.db.0.lock().unwrap();
+		rows.get_mut(uid)
+			.unwrap()
+			.account
+			.profile
+			.must_change_password = must_change_password;
+		drop(rows);
+		token
+	}
+
 	async fn request(&self, method: &str, path: &str, token: &str, body: Value) -> (u16, Value)
 	{
 		let mut req = Request::builder()
@@ -218,8 +260,12 @@ impl Client
 		let status = response.status().as_u16();
 		let bytes = to_bytes(response.into_body(), 8192).await.unwrap();
 		let body: Value = serde_json::from_slice(&bytes).unwrap();
-		assert!(!body.to_string().contains("password") && !body.to_string().contains(PASSWORD));
-		assert!(!body.to_string().contains("$argon2"));
+		let serialized = body.to_string();
+		assert!(!serialized.contains(PASSWORD));
+		assert!(!serialized.contains("$argon2"));
+		assert!(!serialized.contains("password_hash"));
+		assert!(!serialized.contains("old_password"));
+		assert!(!serialized.contains("new_password"));
 		if status >= 400
 		{
 			assert_eq!(body["data"], Value::Null);
@@ -244,6 +290,13 @@ impl Client
 	}
 }
 
+async fn serial_hash() -> tokio::sync::MutexGuard<'static, ()>
+{
+	static GATE: std::sync::LazyLock<tokio::sync::Mutex<()>> =
+		std::sync::LazyLock::new(|| tokio::sync::Mutex::new(()));
+	GATE.lock().await
+}
+
 fn registration(uid: &str) -> Value
 {
 	json!({"uid":uid,"password":PASSWORD})
@@ -254,9 +307,21 @@ fn login(uid: &str) -> Value
 	json!({"uid":uid,"password":PASSWORD})
 }
 
+#[test]
+fn default_initial_password_uses_stgu_prefix()
+{
+	assert_eq!(initial_password("2501"), "STGU@2501");
+	assert_eq!(initial_password("A01"), "STGU@A01");
+	let short_uid_default = initial_password("x");
+	assert_eq!(short_uid_default, "STGU@x");
+	assert!(password::validate_login(&short_uid_default).is_ok());
+	assert!(password::validate(&short_uid_default).is_err());
+}
+
 #[tokio::test]
 async fn registration_only_activates_existing_pending_accounts()
 {
+	let _hash = serial_hash().await;
 	let c = Client::new();
 	c.seed_unactivated("pending", Role::Tea, Status::Pending);
 	c.seed("with_hash", Role::Tea, Status::Pending);
@@ -322,6 +387,7 @@ async fn registration_only_activates_existing_pending_accounts()
 #[tokio::test]
 async fn concurrent_and_repeated_activation()
 {
+	let _hash = serial_hash().await;
 	let c = Client::new();
 	c.seed_unactivated("t", Role::Tea, Status::Pending);
 	let (a, b) = tokio::join!(
@@ -363,6 +429,7 @@ async fn concurrent_and_repeated_activation()
 #[tokio::test]
 async fn lifecycle_password_states_and_revocation()
 {
+	let _hash = serial_hash().await;
 	let c = Client::new();
 	let admin = c.seed("a", Role::Adm, Status::Active);
 	let invalid = c.post(LOGIN, login("missing")).await;
@@ -573,11 +640,12 @@ async fn mysql_registration_activation_and_audit_flow()
 	{
 		with_actor(&pool, "A01", DbRole::Adm, move |conn| {
 			Box::pin(async move {
-				sqlx::query("CALL sp_person('ADD', ?, ?, ?, ?)")
+				sqlx::query("CALL sp_person('ADD', ?, ?, ?, ?, ?)")
 					.bind(uid.as_str())
 					.bind(kind)
 					.bind("测试用户")
 					.bind(class)
+					.bind("placeholder-hash")
 					.execute(&mut **conn)
 					.await?;
 				Ok(())
@@ -585,6 +653,15 @@ async fn mysql_registration_activation_and_audit_flow()
 		})
 		.await
 		.unwrap();
+	}
+	// 模拟旧的“无初始密码、等待本人首次设密”账号。
+	for uid in [&tea_uid, &student_uid, &inactive_uid]
+	{
+		sqlx::query("UPDATE account SET password_hash=NULL, must_change_password=0 WHERE uid=?")
+			.bind(uid)
+			.execute(&pool)
+			.await
+			.unwrap();
 	}
 
 	const USER_PASSWORD: &str = "User-pass-2026";
@@ -656,6 +733,76 @@ async fn mysql_registration_activation_and_audit_flow()
 		assert_eq!(session.user.state, Status::Active);
 	}
 	pool.close().await;
+}
+
+#[tokio::test]
+async fn must_change_password_gate_and_change_flow()
+{
+	let _hash = serial_hash().await;
+	const NEW_PASSWORD: &str = "new-password-2026";
+	let c = Client::new();
+	let admin = c.seed_with_password("a", Role::Adm, PASSWORD, true).await;
+
+	let (status, body) = c.get(LIST, &admin).await;
+	assert_eq!(status, 403);
+	assert_eq!(body["code"], "PASSWORD_CHANGE_REQUIRED");
+	let (status, body) = c.get(ME, &admin).await;
+	assert_eq!(status, 200);
+	assert_eq!(body["data"]["uid"], "a");
+	assert_eq!(body["data"]["must_change_password"], true);
+
+	let change = |old_password: &str, new_password: &str| json!({"old_password": old_password, "new_password": new_password});
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change("wrong-password-2026", NEW_PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "INVALID_CURRENT_PASSWORD");
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change(PASSWORD, PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "PASSWORD_UNCHANGED");
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change(PASSWORD, "short"),
+		)
+		.await;
+	assert_eq!(status, 400);
+	assert_eq!(body["code"], "INVALID_INPUT");
+
+	let (status, body) = c
+		.request(
+			"POST",
+			"/auth/change-password",
+			&admin,
+			change(PASSWORD, NEW_PASSWORD),
+		)
+		.await;
+	assert_eq!(status, 200, "{body}");
+	assert_eq!(body["data"]["must_change_password"], false);
+	assert_eq!(c.get(LIST, &admin).await.0, 200);
+
+	let (status, body) = c.post(LOGIN, json!({"uid":"a","password":PASSWORD})).await;
+	assert_eq!(status, 401);
+	assert_eq!(body["code"], "INVALID_CREDENTIALS");
+	let (status, body) = c
+		.post(LOGIN, json!({"uid":"a","password":NEW_PASSWORD}))
+		.await;
+	assert_eq!(status, 200, "{body}");
+	assert_eq!(body["data"]["user"]["must_change_password"], false);
 }
 
 #[tokio::test]

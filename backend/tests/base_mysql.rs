@@ -64,6 +64,10 @@ async fn mysql_admin_academic_setup_flow()
 	bootstrap::initialize(&url, "A01", "Admin-pass-2026".into())
 		.await
 		.unwrap();
+	sqlx::query("UPDATE account SET must_change_password=0 WHERE uid='A01'")
+		.execute(&pool)
+		.await
+		.unwrap();
 	let router = app(AppState::new(config, pool.clone()));
 	let (status, body) = request(
 		&router,

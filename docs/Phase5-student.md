@@ -1,6 +1,6 @@
 # 学生：选课、课表、评价和联系方式
 
-本文件记录学生端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE STU 访问；后端以 `final_stu` 角色读取 `v_available`、`v_my_courses`、`v_schedule`、`v_me`，并调用 `sp_choose`、`sp_rate`、`sp_contact`。
+本文件记录学生端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE STU 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_stu` 角色读取 `v_available`、`v_my_courses`、`v_schedule`、`v_me`，并调用 `sp_choose`、`sp_rate`、`sp_contact`。
 
 学生身份只来自登录令牌对应的账号，不接受请求中的 sid。
 

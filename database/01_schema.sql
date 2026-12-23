@@ -15,6 +15,7 @@ USE study_final;
 CREATE TABLE account (
     uid VARCHAR(20) PRIMARY KEY,
     password_hash VARCHAR(255),
+    must_change_password TINYINT NOT NULL DEFAULT 0,
     full_name VARCHAR(40) NOT NULL,
     kind ENUM('STU','TEA','ADV','ADM') NOT NULL,
     state ENUM('PENDING','ACTIVE','REJECTED','DISABLED') NOT NULL DEFAULT 'PENDING',
@@ -23,6 +24,7 @@ CREATE TABLE account (
     reviewer VARCHAR(20),
     reviewed_at DATETIME,
     FOREIGN KEY(reviewer) REFERENCES account(uid),
+    CHECK (must_change_password IN (0, 1)),
     CHECK ((reviewer IS NULL) = (reviewed_at IS NULL))
 ) ENGINE = InnoDB;
 

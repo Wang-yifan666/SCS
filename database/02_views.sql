@@ -109,7 +109,8 @@ GROUP BY f.tid, f.oid, f.code;
 
 -- 10  人员档案  v_people
 CREATE VIEW v_people AS
-SELECT a.uid, a.full_name, a.kind, a.state, a.reviewer, a.reviewed_at, s.cid
+SELECT a.uid, a.full_name, a.kind, a.state, a.reviewer, a.reviewed_at, s.cid,
+       a.must_change_password
 FROM account a
 LEFT JOIN student s ON a.uid = s.sid
 CROSS JOIN v_me m
