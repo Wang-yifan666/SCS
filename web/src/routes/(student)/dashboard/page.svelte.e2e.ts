@@ -5,7 +5,7 @@ import {
 	mockStudentSession,
 	profile,
 	session
-} from '../../lib/test/e2e-fixtures';
+} from '../../../lib/test/e2e-fixtures';
 
 test('redirects visitors without a session to the login page', async ({ page }) => {
 	await page.goto('/dashboard');
@@ -57,6 +57,12 @@ test('keeps the student sidebar and only expands workbench submenu on the workbe
 	const sidebar = page.getByRole('complementary', { name: '工作台侧边栏' });
 	const nav = sidebar.getByRole('navigation', { name: '工作台导航' });
 	await expect(sidebar).toBeVisible();
+	await sidebar.evaluate((element) => element.setAttribute('data-persist-check', 'keep'));
+
+	const documentRequests: string[] = [];
+	page.on('request', (request) => {
+		if (request.resourceType() === 'document') documentRequests.push(request.url());
+	});
 
 	const groupLabels = (await nav.locator('p').allInnerTexts()).map((text) => text.trim());
 	expect(groupLabels).toEqual(['学生服务']);
@@ -88,6 +94,8 @@ test('keeps the student sidebar and only expands workbench submenu on the workbe
 	await expect(page).toHaveURL('/student/enroll');
 	await expect(page.getByRole('heading', { name: '选课与退课', level: 1 })).toBeVisible();
 	await expect(sidebar).toBeVisible();
+	await expect(sidebar).toHaveAttribute('data-persist-check', 'keep');
+	expect(documentRequests).toEqual([]);
 	await expect(nav.getByRole('link', { name: '选课与退课' })).toHaveAttribute(
 		'aria-current',
 		'page'
@@ -98,4 +106,6 @@ test('keeps the student sidebar and only expands workbench submenu on the workbe
 	await nav.getByRole('link', { name: '工作台' }).click();
 	await expect(page).toHaveURL('/dashboard');
 	await expect(page.getByRole('group', { name: '工作台子导航' })).toBeVisible();
+	await expect(sidebar).toHaveAttribute('data-persist-check', 'keep');
+	expect(documentRequests).toEqual([]);
 });

@@ -16,12 +16,12 @@ SCS（Student Course System，学生课程系统）的 Web 客户端，使用 Sv
 - `/workspace`：教师/辅导员占位工作台，用于验证真实登录、强制改密与角色跳转，业务页面尚未接入
 - `/status`：后端健康检查与系统状态页
 
-学生端各页面共用 `StudentShell`：桌面端使用持久侧边栏，侧边栏以“学生服务”为一级分组，工作台与选课与退课、课程评价、联系方式平级；本周课表、成绩记录、学业进度、待办事项缩进为工作台的子导航，且只在工作台页面展开，进入其他学生服务页时收起。移动端使用顶部标签导航。
+学生端四个页面（`/dashboard`、`/student/enroll`、`/student/evaluations`、`/student/contact`）位于 `src/routes/(student)` 路由组，由 `(student)/+layout.svelte` 统一挂载 `StudentShell`：进入学生端时校验一次会话并读取当前用户，之后在侧边栏入口之间切换只替换内容区，侧边栏、顶部栏和移动端标签导航不会重建。侧边栏以“学生服务”为一级分组，工作台与选课与退课、课程评价、联系方式平级；本周课表、成绩记录、学业进度、待办事项缩进为工作台的子导航，且只在工作台页面展开，进入其他学生服务页时收起。
 
 ## 认证与联调
 
 - 登录调用 `POST /api/v1/auth/login`，JWT 与用户信息保存在 `sessionStorage`（`src/lib/auth/session.ts`）。登录失败统一展示“账号或密码错误”，不区分用户不存在、密码错误或输入格式，避免账号枚举。
-- 登录响应中的 `must_change_password` 为 true 时跳转到 `/change-password`；其他受保护页面也会调用 `/users/me` 重新校验，收到 401 清除会话并回到登录页，收到 403 `PASSWORD_CHANGE_REQUIRED` 则跳到改密页。
+- 登录响应中的 `must_change_password` 为 true 时跳转到 `/change-password`；学生端由 `(student)` 布局在进入时调用一次 `/users/me` 校验，管理员、教师等页面仍各自校验；收到 401 清除会话并回到登录页，收到 403 `PASSWORD_CHANGE_REQUIRED` 则跳到改密页。学生端内部切换页面不会重复请求 `/users/me`，子页面数据请求需要鉴权时仍会处理 401/403。
 - 修改密码调用 `POST /api/v1/auth/change-password`；首次登录/管理员重置后的强制改密页只需填写新密码和确认，不再要求当前密码；完成首次改密后的主动改密仍需当前密码。成功后原令牌继续有效，并按角色跳转：学生 → `/dashboard`，管理员 → `/admin/people`，教师/辅导员 → `/workspace`。
 - 管理员人员管理调用 `/admin/people`、`/admin/registrations/{uid}/approve|reject` 和 `/admin/people/{uid}/reset-password`。新建账号的初始密码统一为 `STGU@uid`，由后端写入，前端不传密码。
 - API 封装位于 `src/lib/api/`，角色/状态映射在 `src/lib/auth/roles.ts`。业务请求统一解包 `{ code, message, data }`，业务错误以 `ApiError` 抛出。

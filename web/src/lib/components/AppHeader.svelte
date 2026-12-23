@@ -12,7 +12,7 @@
 		homeHref = '/'
 	}: {
 		user: Profile;
-		homeHref?: '/' | '/dashboard' | '/admin/people' | '/workspace';
+		homeHref?: '/' | '/(student)/dashboard' | '/admin/people' | '/workspace';
 	} = $props();
 
 	async function signOut() {

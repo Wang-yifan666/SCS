@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import type { StudentEnrollment } from '../../../lib/api/student';
+import type { StudentEnrollment } from '../../../../lib/api/student';
 import {
 	currentTerm,
 	jsonReply,
 	mockStudentSession,
 	profile,
 	studentOverview
-} from '../../../lib/test/e2e-fixtures';
+} from '../../../../lib/test/e2e-fixtures';
 
 function enrollment(overrides: Partial<StudentEnrollment> = {}): StudentEnrollment {
 	return {
