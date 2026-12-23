@@ -1,9 +1,9 @@
 SET NAMES utf8mb4;
 USE study_final;
 
--- 02_views.sql — 24 个视图
+-- 02_views.sql — 25 个视图
 
--- 二、视图（24 个）
+-- 二、视图（25 个）
 -- --------------------------------------------
 
 -- 01  当前用户  v_me
@@ -232,3 +232,23 @@ CREATE VIEW v_scholar AS
 SELECT *
 FROM v_ranked
 WHERE fail_n = 0;
+
+-- 25  学生工作台概览  v_my_overview
+-- 当前登录学生本人；当前学期按 NOW() 落在 term 的起止日期内取最新一条，没有则为 NULL。
+CREATE VIEW v_my_overview AS
+SELECT m.uid, m.full_name, ma.mname AS major, c.cid AS cohort, c.cname AS cohort_name,
+       c.advisor, adv.full_name AS advisor_name,
+       t.tid, t.starts, t.ends, t.opens, t.closes
+FROM v_me m
+JOIN student s ON s.sid = m.uid
+JOIN cohort c ON c.cid = s.cid
+JOIN major ma ON ma.mid = c.mid
+LEFT JOIN account adv ON adv.uid = c.advisor
+LEFT JOIN (
+    SELECT tid, starts, ends, opens, closes
+    FROM term
+    WHERE NOW() BETWEEN starts AND ends
+    ORDER BY starts DESC
+    LIMIT 1
+) t ON TRUE
+WHERE m.kind = 'STU';

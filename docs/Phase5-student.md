@@ -1,8 +1,22 @@
 # 学生：选课、课表、评价和联系方式
 
-本文件记录学生端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE STU 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_stu` 角色读取 `v_available`、`v_my_courses`、`v_schedule`、`v_me`，并调用 `sp_choose`、`sp_rate`、`sp_contact`。
+本文件记录学生端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE STU 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_stu` 角色读取 `v_available`、`v_my_courses`、`v_schedule`、`v_my_overview`、`v_me`，并调用 `sp_choose`、`sp_rate`、`sp_contact`。
 
 学生身份只来自登录令牌对应的账号，不接受请求中的 sid。
+
+## 工作台概览
+
+`GET /api/v1/student/overview`
+
+返回当前学生的学籍概览和当前学期，供工作台展示专业、行政班、辅导员和学期范围。`current_term` 取 `NOW()` 落在起止日期内的最新学期；当前没有进行中的学期时为 `null`。
+
+```json
+{"code":"OK","message":"Success","data":{"uid":"2501","full_name":"方晴","major":"计算机科学与技术","cohort":"C1","cohort_name":"计算机一班","advisor":"F01","advisor_name":"白露","current_term":{"tid":"S2","starts":"2026-11-24","ends":"2027-03-24","opens":"2026-11-14T00:00:00","closes":"2027-02-22T00:00:00"}}}
+```
+
+- `major` 是专业名称；`cohort` 是行政班编号，`cohort_name` 是行政班名称；`advisor` 是辅导员账号，`advisor_name` 是姓名。
+- `starts` / `ends` 是 `YYYY-MM-DD`，`opens` / `closes` 是 `YYYY-MM-DDTHH:MM:SS`。
+- 工作台再通过 `/student/enrollments` 和 `/student/schedule` 读取课程、成绩与排课，并按当前 `tid` 过滤出本学期数据。
 
 ## 可选教学班
 
@@ -124,7 +138,7 @@ score 为 null 表示尚未出分；stars 为 null 表示尚未评价。当前�
 
 ## 验证
 
-真实 MySQL 集成测试会创建临时学期、教室、教学班、学生，并覆盖可选课程、选课、重复选课、我的课程、课表、退课、评价、重复评价、未选课评价、退课限制和联系方式：
+真实 MySQL 集成测试会创建临时学期、教室、教学班、学生，并覆盖工作台概览、可选课程、选课、重复选课、我的课程、课表、退课、评价、重复评价、未选课评价、退课限制和联系方式：
 
 ```powershell
 $env:SCS_TEST_DATABASE_URL = 'mysql://user:password@127.0.0.1:3306/scs_phase2_test'

@@ -183,6 +183,19 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 	assert_eq!(status, 200, "{body}");
 	assert_eq!(body["data"]["must_change_password"], false);
 
+	let (status, body) = request(&router, "GET", "/student/overview", Some(&student), None).await;
+	assert_eq!(status, 200, "{body}");
+	assert_eq!(body["data"]["uid"], student_uid);
+	assert_eq!(body["data"]["full_name"], "测试学生");
+	assert_eq!(body["data"]["major"], "计算机科学与技术");
+	assert_eq!(body["data"]["cohort"], "C1");
+	assert_eq!(body["data"]["cohort_name"], "计算机一班");
+	assert_eq!(body["data"]["advisor"], "F01");
+	assert_eq!(body["data"]["advisor_name"], "白露");
+	assert_eq!(body["data"]["current_term"]["tid"], tid);
+	assert!(body["data"]["current_term"]["starts"].is_string());
+	assert!(body["data"]["current_term"]["ends"].is_string());
+
 	let (status, body) = request(
 		&router,
 		"GET",

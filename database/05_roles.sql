@@ -11,6 +11,7 @@ GRANT SELECT ON study_final.v_me TO 'final_stu', 'final_tea', 'final_adv', 'fina
 GRANT SELECT ON study_final.v_schedule TO 'final_stu', 'final_tea', 'final_adv', 'final_adm';
 GRANT SELECT ON study_final.v_available TO 'final_stu';
 GRANT SELECT ON study_final.v_my_courses TO 'final_stu';
+GRANT SELECT ON study_final.v_my_overview TO 'final_stu';
 GRANT EXECUTE ON PROCEDURE study_final.sp_contact TO 'final_stu';
 GRANT EXECUTE ON PROCEDURE study_final.sp_choose TO 'final_stu';
 GRANT EXECUTE ON PROCEDURE study_final.sp_rate TO 'final_stu';
