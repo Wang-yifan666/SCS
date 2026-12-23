@@ -10,6 +10,7 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 		must_change_password: false
 	});
 	const people: Person[] = [];
+	const createBodies: Array<{ uid: string; kind: string; cid?: string }> = [];
 
 	await page.route('**/api/v1/auth/login', (route) => route.fulfill(jsonReply(session(admin))));
 	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(admin)));
@@ -18,6 +19,16 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 		const url = new URL(request.url());
 		const path = url.pathname;
 		const method = request.method();
+
+		if (method === 'GET' && path === '/api/v1/admin/cohorts') {
+			await route.fulfill(
+				jsonReply([
+					{ cid: 'C1', cname: '计算机一班', mid: 'CS', advisor: 'F01' },
+					{ cid: 'C2', cname: '计算机二班', mid: 'CS', advisor: 'F02' }
+				])
+			);
+			return;
+		}
 
 		if (method === 'GET' && path === '/api/v1/admin/people') {
 			const q = url.searchParams.get('q')?.toLowerCase() ?? '';
@@ -40,6 +51,7 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 				kind: Person['kind'];
 				cid?: string;
 			};
+			createBodies.push({ uid: body.uid, kind: body.kind, cid: body.cid });
 			const created: Person = {
 				...person(body.uid, {
 					full_name: body.full_name,
@@ -119,4 +131,20 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 	await row.getByRole('button', { name: '重置密码', exact: true }).click();
 	await expect(page.getByText(/已将 T9001 的密码重置为 STGU@T9001/).first()).toBeVisible();
 	await expect(row).toContainText('需改密');
+
+	// 学生行政班必须从现有行政班下拉列表中选择。
+	await page.getByLabel('人员类型', { exact: true }).selectOption('STU');
+	await expect(page.getByLabel('行政班', { exact: true })).toBeVisible();
+	await page.getByLabel('行政班', { exact: true }).selectOption('C1');
+	await page.getByLabel('账号', { exact: true }).fill('S9001');
+	await page.getByLabel('姓名', { exact: true }).fill('测试学生');
+	await page.getByRole('button', { name: '新建人员', exact: true }).click();
+
+	await expect(page.getByText(/已创建 S9001/).first()).toBeVisible();
+	const studentRow = page.getByRole('row', { name: /S9001/ });
+	await expect(studentRow).toContainText('待审核');
+	expect(createBodies.find((body) => body.uid === 'S9001')).toMatchObject({
+		kind: 'STU',
+		cid: 'C1'
+	});
 });

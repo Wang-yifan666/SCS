@@ -20,6 +20,9 @@ test('redirects an administrator away from the student workbench', async ({ page
 	await page.route('**/api/v1/admin/people*', (route) =>
 		route.fulfill(jsonReply({ items: [], total: 0, page: 1, page_size: 100 }))
 	);
+	await page.route('**/api/v1/admin/cohorts', (route) =>
+		route.fulfill(jsonReply([{ cid: 'C1', cname: '计算机一班', mid: 'CS', advisor: 'F01' }]))
+	);
 
 	await page.goto('/');
 	await page.getByLabel('用户名', { exact: true }).fill('A01');

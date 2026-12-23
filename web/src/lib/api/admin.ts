@@ -21,6 +21,13 @@ export interface PeoplePage {
 	page_size: number;
 }
 
+export interface Cohort {
+	cid: string;
+	cname: string;
+	mid: string;
+	advisor: string;
+}
+
 export interface PeopleFilters {
 	page?: number;
 	page_size?: number;
@@ -50,6 +57,10 @@ export function listPeople(
 
 	const query = params.toString();
 	return apiRequest<PeoplePage>(`/admin/people${query ? `?${query}` : ''}`, { token, fetcher });
+}
+
+export function listCohorts(token: string, fetcher: typeof fetch = fetch): Promise<Cohort[]> {
+	return apiRequest<Cohort[]>('/admin/cohorts', { token, fetcher });
 }
 
 export function createPerson(

@@ -7,9 +7,11 @@
 		approveRegistration,
 		createPerson,
 		disablePerson,
+		listCohorts,
 		listPeople,
 		rejectRegistration,
 		resetPersonPassword,
+		type Cohort,
 		type Person,
 		type PersonKind
 	} from '../../../lib/api/admin';
@@ -51,6 +53,9 @@
 	let newName = $state('');
 	let newKind = $state<PersonKind>('TEA');
 	let newCid = $state('');
+	let cohorts = $state<Cohort[]>([]);
+	let cohortsLoading = $state(false);
+	let cohortsError = $state('');
 
 	onMount(() => {
 		void boot();
@@ -103,10 +108,24 @@
 
 			token = session.token;
 			user = session.user;
-			await loadPeople();
+			await Promise.all([loadPeople(), loadCohorts()]);
 		} catch (cause) {
 			if (await redirectOnAuthFailure(cause)) return;
 			bootError = describeError(cause, '无法加载人员管理，请稍后重试。');
+		}
+	}
+
+	async function loadCohorts() {
+		cohortsLoading = true;
+		cohortsError = '';
+
+		try {
+			cohorts = await listCohorts(token);
+		} catch (cause) {
+			if (await redirectOnAuthFailure(cause)) return;
+			cohortsError = describeError(cause, '加载行政班列表失败，请稍后重试。');
+		} finally {
+			cohortsLoading = false;
 		}
 	}
 
@@ -176,7 +195,7 @@
 			return;
 		}
 		if (newKind === 'STU' && !cid) {
-			error = '学生必须填写行政班。';
+			error = '请选择行政班。';
 			return;
 		}
 
@@ -268,24 +287,16 @@
 			<AppHeader {user} homeHref="/admin/people" />
 
 			<main class="mx-auto w-full max-w-[1320px] px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
-				<div class="flex flex-wrap items-end justify-between gap-5">
-					<div>
-						<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">
-							Admin workspace
-						</p>
-						<h1 class="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-							人员管理
-						</h1>
-						<p class="mt-3 max-w-2xl text-sm leading-6 text-muted">
-							新建人员会自动写入默认初始密码；审核通过后，用户首次登录必须先改密。管理员可以在这里审核申请、重置密码和停用账号。
-						</p>
-					</div>
-					<div
-						class="rounded-2xl border border-accent/20 bg-accent/10 px-4 py-3 text-xs leading-5 text-accent"
-					>
-						<span class="font-medium">默认初始密码</span>
-						<code class="ml-1 font-mono text-foreground">STGU@&lt;uid&gt;</code>
-					</div>
+				<div>
+					<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">
+						Admin workspace
+					</p>
+					<h1 class="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+						人员管理
+					</h1>
+					<p class="mt-3 max-w-2xl text-sm leading-6 text-muted">
+						新建人员会自动写入默认初始密码；审核通过后，用户首次登录必须先改密。管理员可以在这里审核申请、重置密码和停用账号。
+					</p>
 				</div>
 
 				{#if notice}
@@ -384,21 +395,40 @@
 									<label for="new-cid" class="mb-1.5 block text-xs font-medium text-muted">
 										行政班
 									</label>
-									<input
+									<select
 										id="new-cid"
 										name="cid"
-										type="text"
 										bind:value={newCid}
-										disabled={creating}
-										autocomplete="off"
-										autocapitalize="none"
-										spellcheck="false"
-										placeholder="例如 C1"
-										class="h-11 w-full rounded-xl border border-line bg-midnight px-3.5 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
-									/>
-									<p class="mt-1.5 text-[11px] leading-5 text-muted">
-										学生必须归属一个已存在的行政班。
-									</p>
+										disabled={creating || cohortsLoading || Boolean(cohortsError)}
+										class="h-11 w-full rounded-xl border border-line bg-midnight px-3.5 text-sm text-foreground transition-colors focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+									>
+										<option value="">
+											{cohortsLoading ? '正在加载行政班…' : '请选择行政班'}
+										</option>
+										{#each cohorts as cohort (cohort.cid)}
+											<option value={cohort.cid}>{cohort.cid} · {cohort.cname}</option>
+										{/each}
+									</select>
+									{#if cohortsError}
+										<p role="alert" class="mt-1.5 text-[11px] leading-5 text-danger">
+											{cohortsError}
+											<button
+												type="button"
+												onclick={() => void loadCohorts()}
+												class="ml-1 rounded text-accent underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+											>
+												重新加载
+											</button>
+										</p>
+									{:else if !cohortsLoading && cohorts.length === 0}
+										<p class="mt-1.5 text-[11px] leading-5 text-muted">
+											当前没有可选的行政班，请先在基础档案中创建。
+										</p>
+									{:else}
+										<p class="mt-1.5 text-[11px] leading-5 text-muted">
+											学生必须归属一个已存在的行政班。
+										</p>
+									{/if}
 								</div>
 							{/if}
 
