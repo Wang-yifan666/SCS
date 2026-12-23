@@ -11,6 +11,31 @@ test('renders the login entry page with the initial-password rule', async ({ pag
 	await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();
 });
 
+test('explains format mistakes before calling the backend', async ({ page }) => {
+	let called = false;
+	await page.route('**/api/v1/auth/login', async (route) => {
+		called = true;
+		await route.fulfill(jsonReply(session(profile())));
+	});
+
+	await page.goto('/');
+	const username = page.getByLabel('用户名', { exact: true });
+	const password = page.getByLabel('密码', { exact: true });
+
+	await username.fill('STGU@2501');
+	await password.fill('12345678');
+	await page.getByRole('button', { name: '登录', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('初始密码应填在“密码”栏');
+	expect(called).toBe(false);
+
+	await username.fill('2501');
+	await password.fill('123');
+	await page.getByRole('button', { name: '登录', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('密码长度需为 6–128 个字符');
+	expect(called).toBe(false);
+	await expect(page).toHaveURL('/');
+});
+
 test('shows the backend error for invalid credentials', async ({ page }) => {
 	await page.route('**/api/v1/auth/login', (route) =>
 		route.fulfill(

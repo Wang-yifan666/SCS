@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { login } from '../api/auth';
-	import { errorMessage as describeError } from '../api/client';
+	import { ApiError, errorMessage as describeError } from '../api/client';
 	import { homePathFor } from '../auth/roles';
 	import { readSession, saveLoginSession } from '../auth/session';
 
@@ -39,9 +39,22 @@
 			feedback = '请输入用户名。';
 			return;
 		}
+		if (/^STGU@/i.test(trimmedUsername)) {
+			feedback = '初始密码应填在“密码”栏；用户名请填写学号或工号（例如 2501、A01）。';
+			return;
+		}
+		if (!/^[A-Za-z0-9_-]{1,20}$/.test(trimmedUsername)) {
+			feedback = '用户名格式不正确：请填写 1–20 位学号或工号（字母、数字、下划线或短横线）。';
+			return;
+		}
 
-		if (!password) {
+		if (!password.trim()) {
 			feedback = '请输入密码。';
+			return;
+		}
+		const passwordLength = [...password].length;
+		if (passwordLength < 6 || passwordLength > 128) {
+			feedback = '密码长度需为 6–128 个字符。';
 			return;
 		}
 
@@ -56,7 +69,11 @@
 				: homePathFor(result.user.kind);
 			await goto(resolve(destination));
 		} catch (cause) {
-			feedback = describeError(cause, '登录失败，请稍后重试。');
+			if (cause instanceof ApiError && cause.code === 'INVALID_INPUT') {
+				feedback = '用户名或密码格式不正确：用户名填写学号/工号，密码长度需为 6–128 个字符。';
+			} else {
+				feedback = describeError(cause, '登录失败，请稍后重试。');
+			}
 		} finally {
 			loading = false;
 		}
@@ -85,7 +102,8 @@
 		<span class="mx-1.5 text-muted/50">·</span>
 		<code class="font-mono text-foreground">STGU@&lt;uid&gt;</code>
 		<p class="mt-1.5">
-			例如 A01 → <code class="font-mono text-foreground">STGU@A01</code>，2501 →
+			用户名填学号/工号；初始密码填在下方密码栏。例如 A01 →
+			<code class="font-mono text-foreground">STGU@A01</code>，2501 →
 			<code class="font-mono text-foreground">STGU@2501</code>。首次登录后必须先修改密码。
 		</p>
 	</div>
@@ -121,7 +139,7 @@
 					autocomplete="username"
 					autocapitalize="none"
 					spellcheck="false"
-					placeholder="请输入用户名"
+					placeholder="学号/工号，例如 2501"
 					class="h-12 w-full rounded-xl border border-line bg-midnight pr-4 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 				/>
 			</div>
