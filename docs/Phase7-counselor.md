@@ -1,16 +1,10 @@
 # 辅导员：班级跟踪、预警、排名和奖学金候选
 
-本文件记录辅导员端接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADV 访问；后端以 `final_adv` 角色读取跟踪、统计、预警、排名和奖学金视图，所有数据都限制在 `advisor` 为当前账号的行政班内。
+本文件记录辅导员端接口。前缀为 `/api/v1`，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADV 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_adv` 角色读取跟踪、统计、预警、排名和奖学金视图，所有数据都限制在 `advisor` 为当前账号的行政班内。
 
 ## 数据库前置条件
 
-排名接口读取 `v_ranked`。最终 SQL 只给 `final_adv` 授予了 `v_ranked` 以外的辅导员视图，因此正式库需要数据库组补充：
-
-```sql
-GRANT SELECT ON study_final.v_ranked TO 'final_adv';
-```
-
-本地测试库已补该授权。缺少授权时排名接口会被数据库拒绝，后端返回 503 `DATABASE_UNAVAILABLE`；`v_scholar` 依赖 `v_ranked`，但作为视图通过定义者权限读取，不额外要求调用方直接拥有 `v_ranked` 授权。
+排名接口读取 `v_ranked`，该视图的 `SELECT` 权限已包含在 [database/05_roles.sql](../database/05_roles.sql) 对 `final_adv` 的授权中。`v_scholar` 依赖 `v_ranked`，但作为视图通过定义者权限读取，不额外要求调用方直接拥有 `v_ranked` 授权。
 
 ## 数据范围限制
 
@@ -109,7 +103,7 @@ GRANT SELECT ON study_final.v_ranked TO 'final_adv';
 {"code":"OK","message":"Success","data":[{"cid":"C1","tid":"S2","sid":"2501","full_name":"方晴","mean_score":95.0,"fail_n":0,"pos":1}]}
 ```
 
-按 `v_ranked` 返回：只统计所选课程全部已出分的学生，按平均分降序、学号升序排名；pos 从 1 开始。需要数据库先授予 `v_ranked` 的 SELECT 权限。
+按 `v_ranked` 返回：只统计所选课程全部已出分的学生，按平均分降序、学号升序排名；pos 从 1 开始。
 
 ## 奖学金候选人
 
@@ -136,4 +130,4 @@ $env:SCS_TEST_DATABASE_URL = 'mysql://user:password@127.0.0.1:3306/scs_phase2_te
 cargo test --test counselor_mysql -- --ignored --exact
 ```
 
-测试会修改 F01 的测试密码，并要求测试库已给 `final_adv` 授予 `v_ranked` 的 SELECT。默认测试不运行。
+测试会修改 F01 的测试密码，并要求测试库使用包含 `final_adv` 对 `v_ranked` 授权的数据库脚本。默认测试不运行。

@@ -9,10 +9,21 @@ use crate::error::AppError;
 static SLOTS: Semaphore = Semaphore::const_new(4);
 const DUMMY: &str = "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-// 进行密码输入校验
+// 新密码策略：8-128 位，且不能全为空白。
 pub(crate) fn validate(password: &str) -> Result<()>
 {
 	if !(8..=128).contains(&password.chars().count()) || password.trim().is_empty()
+	{
+		return Err(AppError::InvalidInput);
+	}
+	Ok(())
+}
+
+// 登录输入校验。默认初始密码 STGU@uid 在 uid 少于 3 位时会短于 8 位，
+// 因此登录只限制长度范围；新密码仍由 validate 强制 8 位以上。
+pub(crate) fn validate_login(password: &str) -> Result<()>
+{
+	if !(6..=128).contains(&password.chars().count()) || password.trim().is_empty()
 	{
 		return Err(AppError::InvalidInput);
 	}
@@ -36,7 +47,19 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + '
 // 使用 Argon2id 来生成哈希
 pub(crate) async fn hash(password: String) -> Result<String>
 {
-	validate(&password)?; // 校验
+	validate(&password)?;
+	hash_raw(password).await
+}
+
+// 初始密码必须符合登录输入范围；它会被强制改密，不要求满足新密码的 8 位下限。
+pub(crate) async fn hash_initial(password: String) -> Result<String>
+{
+	validate_login(&password)?;
+	hash_raw(password).await
+}
+
+async fn hash_raw(password: String) -> Result<String>
+{
 	blocking(move || {
 		let mut bytes = [0; 16];
 		OsRng

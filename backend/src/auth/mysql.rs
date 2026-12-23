@@ -17,6 +17,7 @@ fn profile(row: &MySqlRow) -> Result<Profile>
 		state,
 		phone: row.try_get("phone")?,
 		email: row.try_get("email")?,
+		must_change_password: row.try_get("must_change_password")?,
 	})
 }
 
@@ -29,7 +30,7 @@ impl Accounts for MySqlAccounts
 		actor::anonymous(&self.0, move |conn| {
 			Box::pin(async move {
 				let result = sqlx::query(
-					"UPDATE account SET password_hash=?
+					"UPDATE account SET password_hash=?, must_change_password=0
                     WHERE uid=? AND kind<>'ADM' AND state='PENDING' AND password_hash IS NULL",
 				)
 				.bind(hash)
@@ -41,7 +42,8 @@ impl Accounts for MySqlAccounts
 					return Err(AppError::AccountNotActivatable);
 				}
 				let row = sqlx::query(
-					"SELECT uid,full_name,kind,state,phone,email FROM account WHERE uid=?",
+					"SELECT uid,full_name,kind,state,phone,email,must_change_password
+                    FROM account WHERE uid=?",
 				)
 				.bind(&uid)
 				.fetch_optional(&mut **conn)
@@ -59,7 +61,8 @@ impl Accounts for MySqlAccounts
 		actor::anonymous(&self.0, move |conn| {
 			Box::pin(async move {
 				let row = sqlx::query(
-					"SELECT uid,full_name,kind,state,phone,email,password_hash FROM account WHERE uid=?",
+					"SELECT uid,full_name,kind,state,phone,email,must_change_password,password_hash
+                    FROM account WHERE uid=?",
 				)
 				.bind(uid)
 				.fetch_optional(&mut **conn)
@@ -81,10 +84,48 @@ impl Accounts for MySqlAccounts
 		actor::with_actor(&self.0, uid, role.db_role(), move |conn| {
 			Box::pin(async move {
 				let row = sqlx::query(
-					"SELECT a.uid,a.full_name,a.kind,a.state,a.phone,a.email
+					"SELECT a.uid,a.full_name,a.kind,a.state,a.phone,a.email,a.must_change_password
                 FROM account a JOIN v_me m ON m.uid=a.uid WHERE a.state='ACTIVE' AND a.kind=?",
 				)
 				.bind(role.code())
+				.fetch_optional(&mut **conn)
+				.await?
+				.ok_or(AppError::Unauthorized)?;
+				profile(&row)
+			})
+		})
+		.await
+	}
+
+	async fn change_password(
+		&self,
+		uid: &str,
+		expected_hash: &str,
+		new_hash: String,
+	) -> Result<Profile>
+	{
+		let uid = uid.to_owned();
+		let expected_hash = expected_hash.to_owned();
+		actor::anonymous(&self.0, move |conn| {
+			Box::pin(async move {
+				let result = sqlx::query(
+					"UPDATE account SET password_hash=?, must_change_password=0
+                    WHERE uid=? AND state='ACTIVE' AND password_hash=?",
+				)
+				.bind(new_hash)
+				.bind(&uid)
+				.bind(&expected_hash)
+				.execute(&mut **conn)
+				.await?;
+				if result.rows_affected() != 1
+				{
+					return Err(AppError::InvalidCurrentPassword);
+				}
+				let row = sqlx::query(
+					"SELECT uid,full_name,kind,state,phone,email,must_change_password
+                    FROM account WHERE uid=?",
+				)
+				.bind(&uid)
 				.fetch_optional(&mut **conn)
 				.await?
 				.ok_or(AppError::Unauthorized)?;
@@ -102,7 +143,7 @@ impl Accounts for MySqlAccounts
 				// entire result (even the count) on a still-active administrator.
 				let rows = sqlx::query(
 					"WITH pending AS (
-                    SELECT uid,full_name,kind,state,phone,email FROM account
+                    SELECT uid,full_name,kind,state,phone,email,must_change_password FROM account
                     WHERE state='PENDING' AND password_hash IS NOT NULL
                     AND kind IN ('TEA','ADV','STU')
                     AND (? IS NULL OR kind=?) AND (LOCATE(?,uid)>0 OR LOCATE(?,full_name)>0)
@@ -148,7 +189,7 @@ impl Accounts for MySqlAccounts
 		actor::with_actor(&self.0, &admin.0.uid, admin.0.kind.db_role(), move |conn| {
 			Box::pin(async move {
 				let row = sqlx::query(
-					"SELECT uid,full_name,kind,state,phone,email,password_hash
+					"SELECT uid,full_name,kind,state,phone,email,must_change_password,password_hash
                     FROM account WHERE uid=?",
 				)
 				.bind(&uid)
@@ -191,7 +232,8 @@ impl Accounts for MySqlAccounts
 					return Err(from_database(error));
 				}
 				let row = sqlx::query(
-					"SELECT uid,full_name,kind,state,phone,email FROM account WHERE uid=?",
+					"SELECT uid,full_name,kind,state,phone,email,must_change_password
+                    FROM account WHERE uid=?",
 				)
 				.bind(&uid)
 				.fetch_optional(&mut **conn)

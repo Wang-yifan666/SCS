@@ -4,25 +4,31 @@ SCS 最小接口
 前缀：/api/v1
 
 认证
-POST   /auth/register
 POST   /auth/login
+POST   /auth/change-password
 GET    /users/me
+POST   /auth/register（遗留兼容入口）
 GET    /admin/registrations
 POST   /admin/registrations/{uid}/approve
 POST   /admin/registrations/{uid}/reject
-以上认证与审核接口详见 Phase2-auth.md。
+以上认证、初始密码、强制改密与审核接口详见 Phase2-auth.md。
 
 当前账号流程：
-- 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）。
-- POST /auth/register 只接收 {"uid","password"}，用于给已有的 PENDING 账号首次设置密码；
-  不再新建账号，也不再接收 full_name、kind、phone、email。
-- 审核池只返回已经设密的 PENDING 账号；审核通过 sp_audit 完成。
+- 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）；默认初始密码为 STGU@<uid>。
+- 管理员审核通过后，用户用初始密码登录；登录响应带 must_change_password=true。
+- 登录失败统一返回 401 INVALID_CREDENTIALS“账号或密码错误”，不区分输入格式、用户不存在或密码错误。
+- 改密前只允许 GET /users/me 和 POST /auth/change-password，其他接口返回 403 PASSWORD_CHANGE_REQUIRED。
+- 首次登录/重置后的强制改密只提交 {"new_password"}，不需要当前密码；改密后主动修改密码需提交 {"old_password","new_password"}。
+- 改密成功后原令牌可继续访问业务接口。
+- 样例账号的初始密码由部署命令 init-accounts 写入；旧 POST /auth/register 只处理无初始密码的历史 PENDING 账号。
+- 审核池只返回已经设置密码的 PENDING 账号；审核通过 sp_audit 完成。
 
 管理员（已实现，详见 Phase3-admin.md）
 GET    /admin/people
 POST   /admin/people
 PATCH  /admin/people/{uid}
 POST   /admin/people/{uid}/disable
+POST   /admin/people/{uid}/reset-password
 GET    /admin/rights
 PUT    /admin/rights/{admin_id}/{resource_type}
 GET    /admin/courses
@@ -87,5 +93,5 @@ GET    /admin/reports/ratings
 认证、管理员接口、基础档案与排课、学生接口、教师接口、辅导员接口和管理员报表
 的请求字段、响应和错误码，以对应的 Phase2 至 Phase8 文档为准。
 
-辅导员排名依赖 final_adv 对 v_ranked 的 SELECT 授权；最终 SQL 未包含该授权，
-正式部署前需要数据库组补充，详见 Phase7-counselor.md。
+数据库安装脚本 `database/05_roles.sql` 已包含 final_adv 对 v_ranked 的 SELECT 授权，
+辅导员排名接口可以直接使用。

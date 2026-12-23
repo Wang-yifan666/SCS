@@ -38,6 +38,10 @@ pub(crate) fn router(state: AppState) -> Router
 			"/admin/people/{uid}/disable",
 			post(admin_handlers::disable_person),
 		)
+		.route(
+			"/admin/people/{uid}/reset-password",
+			post(admin_handlers::reset_password),
+		)
 		.route("/admin/rights", get(admin_handlers::list_rights))
 		.route(
 			"/admin/rights/{admin_id}/{resource_type}",
@@ -204,6 +208,7 @@ pub(crate) fn router(state: AppState) -> Router
 		.merge(teacher)
 		.merge(counselor)
 		.route("/users/me", get(auth::me))
+		.route("/auth/change-password", post(auth::change_password))
 		.route_layer(from_fn_with_state(state.clone(), authenticate))
 		.route("/auth/register", post(auth::register))
 		.route("/auth/login", post(auth::login))

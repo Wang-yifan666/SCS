@@ -42,6 +42,9 @@ pub enum AppError
 	GradeWindowClosed,
 	GradeReasonRequired,
 	GradeUpdateRejected,
+	PasswordChangeRequired,
+	InvalidCurrentPassword,
+	PasswordUnchanged,
 	Busy,
 	Internal,
 }
@@ -138,6 +141,19 @@ impl AppError
 				"GRADE_UPDATE_REJECTED",
 				"成绩未更新，请核对名单、任课教师和截止时间",
 			),
+			Self::PasswordChangeRequired =>
+			{
+				(S::FORBIDDEN, "PASSWORD_CHANGE_REQUIRED", "请先修改初始密码")
+			}
+			Self::InvalidCurrentPassword =>
+			{
+				(S::BAD_REQUEST, "INVALID_CURRENT_PASSWORD", "当前密码不正确")
+			}
+			Self::PasswordUnchanged => (
+				S::BAD_REQUEST,
+				"PASSWORD_UNCHANGED",
+				"新密码不能与当前密码相同",
+			),
 			Self::Busy => (
 				S::TOO_MANY_REQUESTS,
 				"AUTH_BUSY",
@@ -179,6 +195,7 @@ fn procedure_error(code: Option<&str>, message: &str) -> Option<AppError>
 			Some(AppError::InvalidInput)
 		}
 		"人员不存在" => Some(AppError::AccountNotFound),
+		"初始密码不能为空" => Some(AppError::InvalidInput),
 		"容量与选课人数或教室不符" => Some(AppError::OfferingCapacityInvalid),
 		"已排课或选课，不能更换学期或课程" => Some(AppError::OfferingLocked),
 		"排课日期或座位数不符" => Some(AppError::SlotInvalid),

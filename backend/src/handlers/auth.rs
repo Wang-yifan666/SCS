@@ -3,7 +3,9 @@ use axum::extract::rejection::{BytesRejection, JsonRejection, PathRejection, Que
 use axum::extract::{Path, Query, State};
 use axum::{Extension, Json};
 
-use crate::auth::{AuthUser, Decision, Filter, Login, Page, Profile, Register, Session};
+use crate::auth::{
+	AuthUser, ChangePassword, Decision, Filter, Login, Page, Profile, Register, Session,
+};
 use crate::error::AppError;
 use crate::response::ApiResponse;
 use crate::state::AppState;
@@ -38,6 +40,17 @@ pub(crate) async fn login(
 pub(crate) async fn me(Extension(user): Extension<AuthUser>) -> Reply<Profile>
 {
 	Json(ApiResponse::success(user.0))
+}
+
+pub(crate) async fn change_password(
+	State(state): State<AppState>,
+	Extension(user): Extension<AuthUser>,
+	body: Result<Json<ChangePassword>, JsonRejection>,
+) -> Result<Reply<Profile>, AppError>
+{
+	Ok(Json(ApiResponse::success(
+		state.auth.change_password(&user, input(body)?.0).await?,
+	)))
 }
 
 pub(crate) async fn pending(

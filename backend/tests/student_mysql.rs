@@ -64,6 +64,10 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 	bootstrap::initialize(&url, "A01", "Admin-pass-2026".into())
 		.await
 		.unwrap();
+	sqlx::query("UPDATE account SET must_change_password=0 WHERE uid='A01'")
+		.execute(&pool)
+		.await
+		.unwrap();
 	let router = app(AppState::new(config, pool.clone()));
 
 	let (status, body) = request(
@@ -145,16 +149,9 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 	)
 	.await;
 	assert_eq!(status, 201, "{body}");
+	assert_eq!(body["data"]["must_change_password"], true);
 	const STUDENT_PASSWORD: &str = "Student-pass-2026";
-	let (status, body) = request(
-		&router,
-		"POST",
-		"/auth/register",
-		None,
-		Some(json!({"uid":student_uid,"password":STUDENT_PASSWORD})),
-	)
-	.await;
-	assert_eq!(status, 200, "{body}");
+	let initial_password = format!("STGU@{student_uid}");
 	let (status, body) = request(
 		&router,
 		"POST",
@@ -169,11 +166,22 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 		"POST",
 		"/auth/login",
 		None,
-		Some(json!({"uid":student_uid,"password":STUDENT_PASSWORD})),
+		Some(json!({"uid":student_uid,"password":initial_password})),
 	)
 	.await;
 	assert_eq!(status, 200, "{body}");
+	assert_eq!(body["data"]["user"]["must_change_password"], true);
 	let student = body["data"]["access_token"].as_str().unwrap().to_owned();
+	let (status, body) = request(
+		&router,
+		"POST",
+		"/auth/change-password",
+		Some(&student),
+		Some(json!({"new_password":STUDENT_PASSWORD})),
+	)
+	.await;
+	assert_eq!(status, 200, "{body}");
+	assert_eq!(body["data"]["must_change_password"], false);
 
 	let (status, body) = request(
 		&router,

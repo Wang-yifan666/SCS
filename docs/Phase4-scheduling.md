@@ -1,6 +1,6 @@
 # 管理员：基础档案与排课
 
-本文件记录专业、行政班、学期、教室、教学班、排课节次和先修关系接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADM 访问。
+本文件记录专业、行政班、学期、教室、教学班、排课节次和先修关系接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE ADM 访问；若管理员尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。
 
 这些接口直接使用 `final_adm` 角色的表权限读写；与人员、审核、课程不同，它们不经过 `manage_right` 检查。触发器、外键、唯一约束和 CHECK 约束仍由 MySQL 执行。
 

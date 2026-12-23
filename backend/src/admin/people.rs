@@ -4,7 +4,9 @@ use sqlx::{MySqlConnection, MySqlPool, Row};
 
 use super::validate_text;
 use crate::actor;
-use crate::auth::{AuthUser, Role, Status, validate_uid};
+use crate::auth::{
+	AuthUser, Role, Status, initial_password, password as password_policy, validate_uid,
+};
 use crate::error::{AppError, from_database};
 
 type Result<T> = std::result::Result<T, AppError>;
@@ -66,6 +68,7 @@ pub(crate) struct Person
 	reviewer: Option<String>,
 	reviewed_at: Option<String>,
 	cid: Option<String>,
+	must_change_password: bool,
 }
 
 #[derive(Serialize)]
@@ -121,7 +124,8 @@ pub(crate) async fn list(pool: &MySqlPool, admin: &AuthUser, filter: Filter) -> 
 			.await?;
 			let rows = sqlx::query(
 				"SELECT uid,full_name,kind,state,reviewer,
-                    DATE_FORMAT(reviewed_at,'%Y-%m-%dT%H:%i:%s') AS reviewed_at,cid
+                    DATE_FORMAT(reviewed_at,'%Y-%m-%dT%H:%i:%s') AS reviewed_at,cid,
+                    must_change_password
                 FROM v_people
                 WHERE (? IS NULL OR kind=?) AND (? IS NULL OR state=?)
                 AND (LOCATE(?,uid)>0 OR LOCATE(?,full_name)>0)
@@ -168,17 +172,19 @@ pub(crate) async fn add(pool: &MySqlPool, admin: &AuthUser, input: Create) -> Re
 	};
 	let uid = input.uid;
 	let kind = input.kind;
+	let pwd_hash = password_policy::hash_initial(initial_password(&uid)).await?;
 	actor::with_actor(pool, admin.uid(), admin.kind().db_role(), move |conn| {
 		Box::pin(async move {
 			if let (Role::Stu, Some(cid)) = (kind, cid.as_deref())
 			{
 				ensure_cohort(conn, cid).await?;
 			}
-			let result = sqlx::query("CALL sp_person('ADD', ?, ?, ?, ?)")
+			let result = sqlx::query("CALL sp_person('ADD', ?, ?, ?, ?, ?)")
 				.bind(&uid)
 				.bind(kind.code())
 				.bind(&full_name)
 				.bind(cid.as_deref())
+				.bind(pwd_hash)
 				.execute(&mut **conn)
 				.await;
 			if let Err(error) = result
@@ -247,7 +253,7 @@ pub(crate) async fn update(
 				None
 			};
 			let full_name = full_name.unwrap_or(current.full_name);
-			let result = sqlx::query("CALL sp_person('EDIT', ?, ?, ?, ?)")
+			let result = sqlx::query("CALL sp_person('EDIT', ?, ?, ?, ?, NULL)")
 				.bind(&uid)
 				.bind(kind.code())
 				.bind(&full_name)
@@ -279,11 +285,43 @@ pub(crate) async fn disable(pool: &MySqlPool, admin: &AuthUser, uid: &str) -> Re
 			{
 				return Err(AppError::Forbidden);
 			}
-			let result = sqlx::query("CALL sp_person('DEL', ?, ?, ?, ?)")
+			let result = sqlx::query("CALL sp_person('DEL', ?, ?, ?, ?, NULL)")
 				.bind(&uid)
 				.bind(current.kind.code())
 				.bind(&current.full_name)
 				.bind(current.cid.as_deref())
+				.execute(&mut **conn)
+				.await;
+			if let Err(error) = result
+			{
+				return Err(map_person_error(error));
+			}
+			find_person(conn, &uid)
+				.await?
+				.ok_or(AppError::AccountNotFound)
+		})
+	})
+	.await
+}
+
+pub(crate) async fn reset_password(pool: &MySqlPool, admin: &AuthUser, uid: &str) -> Result<Person>
+{
+	validate_uid(uid)?;
+	let uid = uid.to_owned();
+	actor::with_actor(pool, admin.uid(), admin.kind().db_role(), move |conn| {
+		Box::pin(async move {
+			let current = find_person(conn, &uid)
+				.await?
+				.ok_or(AppError::AccountNotFound)?;
+			if current.kind == Role::Adm
+			{
+				return Err(AppError::Forbidden);
+			}
+			let pwd_hash = password_policy::hash_initial(initial_password(&uid)).await?;
+			let result = sqlx::query("CALL sp_person('PWD', ?, ?, NULL, NULL, ?)")
+				.bind(&uid)
+				.bind(current.kind.code())
+				.bind(pwd_hash)
 				.execute(&mut **conn)
 				.await;
 			if let Err(error) = result
@@ -315,7 +353,8 @@ async fn find_person(conn: &mut MySqlConnection, uid: &str) -> Result<Option<Per
 {
 	let row = sqlx::query(
 		"SELECT uid,full_name,kind,state,reviewer,
-            DATE_FORMAT(reviewed_at,'%Y-%m-%dT%H:%i:%s') AS reviewed_at,cid
+            DATE_FORMAT(reviewed_at,'%Y-%m-%dT%H:%i:%s') AS reviewed_at,cid,
+            must_change_password
         FROM v_people WHERE uid=?",
 	)
 	.bind(uid)
@@ -336,6 +375,7 @@ fn person_from_row(row: &MySqlRow) -> Result<Person>
 		reviewer: row.try_get("reviewer")?,
 		reviewed_at: row.try_get("reviewed_at")?,
 		cid: row.try_get("cid")?,
+		must_change_password: row.try_get("must_change_password")?,
 	})
 }
 

@@ -69,7 +69,7 @@ async fn mysql_teacher_roster_stats_and_grade_flow()
 		log_level: "info".into(),
 	};
 	let pool = create_pool(&url).unwrap();
-	sqlx::query("UPDATE account SET password_hash=? WHERE uid='T01'")
+	sqlx::query("UPDATE account SET password_hash=?, must_change_password=0 WHERE uid='T01'")
 		.bind(hash_password(TEACHER_PASSWORD))
 		.execute(&pool)
 		.await

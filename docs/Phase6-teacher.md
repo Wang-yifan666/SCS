@@ -1,6 +1,6 @@
 # 教师：教学班、名单、成绩和评价
 
-本文件记录教师端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE TEA 访问；后端以 `final_tea` 角色读取 `v_teacher_courses`、`v_roster`、`v_grade_stats`、`v_ratings`，并通过 `sp_grade` 修改成绩。所有数据都限制在本人承担的教学班内。
+本文件记录教师端接口。前缀为 `/api/v1`，请求体为 JSON，响应统一为 `{ code, message, data }`。所有接口只允许 ACTIVE TEA 访问；若账号尚未完成首次改密，请求会返回 403 `PASSWORD_CHANGE_REQUIRED`（见 [Phase2-auth.md](Phase2-auth.md)）。后端以 `final_tea` 角色读取 `v_teacher_courses`、`v_roster`、`v_grade_stats`、`v_ratings`，并通过 `sp_grade` 修改成绩。所有数据都限制在本人承担的教学班内。
 
 ## 我的教学班
 

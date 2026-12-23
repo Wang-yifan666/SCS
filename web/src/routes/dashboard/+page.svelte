@@ -4,8 +4,14 @@
 	import { resolve } from '$app/paths';
 	import BrandMark from '../../lib/components/BrandMark.svelte';
 	import DashboardIcon from '../../lib/components/DashboardIcon.svelte';
-	import { clearMockSession, readMockSession } from '../../lib/auth/mock-session';
-	import type { MockUser } from '../../lib/auth/mock-auth';
+	import type { Profile } from '../../lib/api/auth';
+	import {
+		errorMessage as describeError,
+		isAuthExpired,
+		isPasswordChangeRequired
+	} from '../../lib/api/client';
+	import { homePathFor, ROLE_LABELS } from '../../lib/auth/roles';
+	import { clearSession, requireSession } from '../../lib/auth/session';
 	import {
 		MOCK_COURSES,
 		MOCK_PERIODS,
@@ -16,22 +22,48 @@
 		MOCK_WEEK_DAYS
 	} from '../../lib/dashboard/mock-data';
 
-	let user = $state<MockUser | null>(null);
-	let hydrated = $state(false);
+	let user = $state<Profile | null>(null);
+	let loadError = $state('');
 
 	onMount(() => {
-		const session = readMockSession();
-		if (!session) {
-			void goto(resolve('/'), { replaceState: true });
-			return;
-		}
-
-		user = session;
-		hydrated = true;
+		void loadDashboard();
 	});
 
+	async function loadDashboard() {
+		loadError = '';
+
+		try {
+			const session = await requireSession();
+			if (!session) {
+				await goto(resolve('/'), { replaceState: true });
+				return;
+			}
+			if (session.user.must_change_password) {
+				await goto(resolve('/change-password'), { replaceState: true });
+				return;
+			}
+			if (session.user.kind !== 'STU') {
+				await goto(resolve(homePathFor(session.user.kind)), { replaceState: true });
+				return;
+			}
+
+			user = session.user;
+		} catch (cause) {
+			if (isAuthExpired(cause)) {
+				clearSession();
+				await goto(resolve('/'), { replaceState: true });
+				return;
+			}
+			if (isPasswordChangeRequired(cause)) {
+				await goto(resolve('/change-password'), { replaceState: true });
+				return;
+			}
+			loadError = describeError(cause, '无法加载工作台，请稍后重试。');
+		}
+	}
+
 	async function signOut() {
-		clearMockSession();
+		clearSession();
 		await goto(resolve('/'), { replaceState: true });
 	}
 
@@ -116,7 +148,7 @@
 	<title>工作台 · SCS Student Course System</title>
 </svelte:head>
 
-{#if hydrated && user}
+{#if user}
 	<div class="relative min-h-screen bg-midnight text-foreground">
 		<div class="page-aura pointer-events-none absolute inset-0" aria-hidden="true"></div>
 		<div class="page-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
@@ -158,35 +190,11 @@
 						系统状态
 					</a>
 				</nav>
-
-				<div class="mt-auto rounded-2xl border border-line/70 bg-midnight/40 p-3">
-					<div class="flex items-center gap-3">
-						<span
-							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/30 text-sm font-semibold text-foreground"
-							aria-hidden="true"
-						>
-							{user.displayName.slice(0, 1)}
-						</span>
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-sm font-medium text-foreground">{user.displayName}</p>
-							<p class="text-[11px] text-muted">{user.roleLabel} · 演示账号</p>
-						</div>
-						<button
-							type="button"
-							onclick={signOut}
-							aria-label="退出登录"
-							title="退出登录"
-							class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
-						>
-							<DashboardIcon name="logout" class="h-4 w-4" />
-						</button>
-					</div>
-				</div>
 			</aside>
 
 			<div class="flex min-w-0 flex-1 flex-col">
 				<header class="sticky top-0 z-30 border-b border-line/60 bg-midnight px-4 sm:px-8 lg:px-10">
-					<div class="flex h-16 items-center justify-between gap-4">
+					<div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
 						<div class="flex min-w-0 items-center gap-3">
 							<div class="lg:hidden">
 								<BrandMark href="/dashboard" />
@@ -198,21 +206,43 @@
 							</div>
 						</div>
 
-						<div class="flex items-center gap-2 sm:gap-3">
+						<div class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+							<a
+								href={resolve('/change-password')}
+								class="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:inline-flex"
+							>
+								修改密码
+							</a>
 							<span
 								class="hidden items-center gap-1.5 rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-[11px] font-medium text-accent sm:inline-flex"
 							>
 								<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
 								演示数据
 							</span>
+							<span class="hidden h-6 w-px bg-line/70 sm:block" aria-hidden="true"></span>
+							<span class="flex min-w-0 items-center gap-2">
+								<span
+									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/30 text-xs font-semibold text-foreground"
+									aria-hidden="true"
+								>
+									{user.full_name.slice(0, 1)}
+								</span>
+								<span class="hidden min-w-0 leading-tight sm:block">
+									<span class="block max-w-32 truncate text-xs font-medium text-foreground">
+										{user.full_name}
+									</span>
+									<span class="block text-[10px] text-muted">
+										{ROLE_LABELS[user.kind]} · {user.uid}
+									</span>
+								</span>
+							</span>
 							<button
 								type="button"
 								onclick={signOut}
-								aria-label="退出登录"
-								title="退出登录"
-								class="flex h-10 w-10 items-center justify-center rounded-xl border border-line/70 text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none lg:hidden"
+								class="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
 							>
-								<DashboardIcon name="logout" class="h-[18px] w-[18px]" />
+								<DashboardIcon name="logout" class="h-3.5 w-3.5" />
+								退出登录
 							</button>
 						</div>
 					</div>
@@ -240,7 +270,7 @@
 								<h1
 									class="mt-3 text-3xl leading-tight font-semibold tracking-[-0.03em] text-balance text-foreground sm:text-4xl"
 								>
-									欢迎回来，<span class="text-accent">{user.displayName}</span>
+									欢迎回来，<span class="text-accent">{user.full_name}</span>
 								</h1>
 								<p class="mt-3 text-sm leading-6 text-muted sm:text-[15px]">
 									{MOCK_TERM} · 这里汇总了你的课程、成绩和待办事项。
@@ -522,6 +552,28 @@
 			</div>
 		</div>
 	</div>
+{:else if loadError}
+	<main class="flex min-h-screen items-center justify-center bg-midnight p-6">
+		<div class="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center">
+			<p role="alert" class="text-sm leading-6 text-danger">{loadError}</p>
+			<div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+				<button
+					type="button"
+					onclick={() => void loadDashboard()}
+					class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-foreground transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+				>
+					重试
+				</button>
+				<button
+					type="button"
+					onclick={signOut}
+					class="inline-flex h-10 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-muted transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+				>
+					返回登录
+				</button>
+			</div>
+		</div>
+	</main>
 {:else}
 	<main class="flex min-h-screen items-center justify-center bg-midnight p-6 text-muted">
 		<p role="status" class="flex items-center gap-3 text-sm">

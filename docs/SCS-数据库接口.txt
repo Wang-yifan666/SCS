@@ -26,28 +26,37 @@ SCS 数据库接口
 - db_login 字段已删除。
 - account.password_hash 保存 Argon2id 密码哈希；NULL 表示尚未设置密码，不能
   登录应用。由 Rust 后端负责生成、写入和验证哈希，不保存明文。
+- account.must_change_password 取 0 或 1。默认初始密码写入、管理员重置密码时置 1；
+  用户通过改密接口成功修改密码后置 0。登录和每次受保护请求都会读取该标记。
 - account.kind 取值：STU 学生、TEA 教师、ADV 辅导员、ADM 管理员。
 - account.state 取值：PENDING、ACTIVE、REJECTED、DISABLED；只有 ACTIVE 账户
   可以登录并操作业务。
 - 登录时后端直接读取 account，按 uid 查找账号，检查状态并验证密码哈希；成
   功后由 JWT 表示登录态。每次受保护请求都重新查询账号，并在业务连接上切换
   final_* 角色、调用 sp_set_actor(uid)。
-- 管理员通过 sp_person 建立人员账号（学生同时建立 student 学籍并指定行政班），
-  新账号默认 PENDING、password_hash 为 NULL。
-- 用户通过首次设密接口为已有的 PENDING 账号写入 password_hash；该操作不改
-  变 state，也不签发令牌。
+- 所有账号的默认初始密码为 `STGU@uid`。管理员通过 sp_person('ADD', ..., pwd_hash)
+  建立人员账号（学生同时建立 student 学籍并指定行政班），初始密码哈希与
+  must_change_password=1 在同一事务写入；新账号仍为 PENDING。
+- 部署命令 init-accounts 为所有 password_hash IS NULL 的样例账号写入
+  `Argon2(STGU@uid)` 并置 must_change_password=1。
 - 管理员通过 sp_audit 审核，账户一次性从 PENDING 变为 ACTIVE 或 REJECTED。
-- 后续修改密码时后端直接更新 account.password_hash。
+  审核通过后用户用初始密码登录，并受强制改密约束。
+- 用户改密时，后端验证旧密码、计算新哈希并直接更新 account.password_hash，
+  同时置 must_change_password=0；管理员重置密码调用 sp_person('PWD', ...)，
+  写回 `STGU@uid` 哈希并置 must_change_password=1。
+- 旧的首次设密接口仍可为 password_hash IS NULL 的 PENDING 账号写入首个密码，
+  并置 must_change_password=0；默认流程不使用它。
 - 登录态和凭证签发由 Rust 应用层负责；数据库接口只使用已认证的 uid 绑定
   连接身份。
 
 基础表（15 张）
 ---------------
 
-account：uid, password_hash, full_name, kind, state, phone, email, reviewer,
-         reviewed_at
+account：uid, password_hash, must_change_password, full_name, kind, state, phone,
+         email, reviewer, reviewed_at
   主码：uid。
-  reviewer 引用 account.uid；reviewer 与 reviewed_at 同为空或同时有值。
+  must_change_password 取 0 或 1；reviewer 引用 account.uid；
+  reviewer 与 reviewed_at 同为空或同时有值。
 
 manage_right：admin_id, resource_type, can_add, can_edit, can_del
   主码：(admin_id, resource_type)。
@@ -100,7 +109,7 @@ grade_log：log_id, sid, oid, editor, changed_at, old_score, new_score,
 
 app_session：conn_id, uid, expires_at
   主码：conn_id；MEMORY 引擎，记录当前数据库连接与当前用户的对应关系。
-  uid 引用 account.uid；身份绑定有效期为 15 分钟。
+  uid 对应 account.uid（MEMORY 引擎不声明外键）；身份绑定有效期为 15 分钟。
 
 视图（24 个）
 -------------
@@ -114,7 +123,7 @@ v_teacher_courses 当前教师承担的教学班
 v_roster        当前教师教学班的选课学生名单
 v_grade_stats   当前教师教学班的成绩统计与分数段人数
 v_ratings       课程评价人数和平均星级
-v_people        人员档案（管理员）
+v_people        人员档案（管理员，含 must_change_password）
 v_rights        管理员的管理权限（管理员）
 v_changes       成绩修改记录（管理员）
 v_saturation    各教学班饱和度（管理员）
@@ -140,7 +149,7 @@ sp_set_actor(IN p_uid)               绑定或清除当前数据库连接的用�
 need_actor(IN k, OUT u)              校验当前身份和角色，并返回当前 uid
 check_right(IN res, IN op)           校验当前管理员是否拥有资源操作权限
 sp_contact(IN ph, IN em)             学生修改本人电话和邮箱
-sp_person(IN op, IN p, IN k, IN nm, IN cl) 管理员添加、修改或停用人员
+sp_person(IN op, IN p, IN k, IN nm, IN cl, IN pwd_hash) 管理员添加、修改、停用或重置密码
 sp_audit(IN p, IN approved)          管理员审核注册申请
 sp_course(IN op, IN c, IN nm, IN cr) 管理员维护课程
 check_kind(IN p, IN k)               校验人员角色和状态
@@ -197,18 +206,19 @@ au_score     修改成绩后自动写入 grade_log
 后端应用账号权限
 ----------------
 
-后端使用的单个应用数据库账号由项目组创建，权限分两层：
+后端使用的单个应用数据库账号由 `database/07_backend_account.sql` 创建，权限分两层：
 
 直接授予应用账号的权限：
 
-- account 表的 SELECT、UPDATE：登录查询、首次设密和后续密码哈希写入。
+- account 表的 SELECT、UPDATE：登录查询、初始密码批量初始化、遗留首次设密、
+  用户改密和管理员重置密码的哈希写入。
 - v_me 的 SELECT：当前绑定身份查询和清理后的校验。
 - sp_set_actor 的 EXECUTE：绑定和清除连接身份。
 - 被授予 final_stu、final_tea、final_adv、final_adm 四个角色。
 
 通过 final_* 角色获得的权限：
 
-- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以最终 SQL 的 GRANT 为准。
+- 各角色对应的视图 SELECT 和存储过程 EXECUTE，以 `database/05_roles.sql` 的 GRANT 为准。
 - final_adm 对 major、cohort、term、room、offering、slot、prereq 的表级
   SELECT/INSERT/UPDATE/DELETE，以及 course 的 SELECT；用于管理员的档案和
   排课维护。
@@ -220,15 +230,19 @@ au_score     修改成绩后自动写入 grade_log
 说明
 ----
 
-- 数据库结构以最终 SQL 和数据库组最终确认的 DDL 为准；字段类型、索引和自增
+- 数据库结构以 `database/01_schema.sql` 及后续 02–07 脚本为准；字段类型、索引和自增
   方式以该定义为准。
-- 最终 SQL 中 final_adv 尚无 v_ranked 的 SELECT；辅导员排名接口直接读取
-  v_ranked。本地测试库已执行 `GRANT SELECT ON scs_phase2_test.v_ranked TO 'final_adv'`；
-  正式库需要数据库组执行 `GRANT SELECT ON study_final.v_ranked TO 'final_adv';`。
+- `final_adv` 对 `v_ranked` 的 `SELECT` 授权已包含在 `database/05_roles.sql` 中，
+  辅导员排名接口不依赖测试库临时授权。
 - final_adv 只有跟踪类视图权限，没有 student、account 等基础表权限。辅导员班级
   和学生名单基于 v_tracking 去重，只能看到至少有一条选课记录的本班学生；如果需
   要完整行政班名单，需要数据库组新增专用视图（例如 v_advisees）并授予 final_adv，
   或明确调整基础表授权。详见 docs/Phase7-counselor.md。
-- 样例脚本中的 ACTIVE 账号尚未设置密码哈希。首次设密接口只面向 PENDING 账号，
-  样例账号在应用登录前需由部署人员或数据库组初始化密码哈希。
+- 样例脚本中的账号初始 password_hash 为 NULL。安装 01–07 后由部署命令
+  `init-accounts` 为所有空哈希账号写入默认初始密码 `STGU@uid` 并置
+  must_change_password=1；A01、A02、A03 和全部非管理员样例账号都会获得初始密码。
+  `init-admin` 保留为设置自定义管理员密码的可选入口，同样要求首次改密。
+- sp_person 的 pwd_hash 参数：ADD 时必填并写入 must_change_password=1；
+  PWD 操作只重置 password_hash 并再次要求改密；EDIT/DEL 忽略该参数。
+- 样例数据包含 A01、A02、A03 三个管理员，A02、A03 的权限少于 A01，用于演示权限管理。
 - 后端认证、登录态和 API 层的权限判断属于 Rust 后端职责。

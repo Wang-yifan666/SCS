@@ -59,6 +59,17 @@ pub(crate) async fn disable_person(
 	Ok(Json(ApiResponse::success(person)))
 }
 
+pub(crate) async fn reset_password(
+	State(state): State<AppState>,
+	Extension(admin): Extension<AuthUser>,
+	path: Result<Path<String>, PathRejection>,
+) -> Result<Reply<people::Person>, AppError>
+{
+	let uid = input(path)?.0;
+	let person = people::reset_password(&state.db, &admin, &uid).await?;
+	Ok(Json(ApiResponse::success(person)))
+}
+
 pub(crate) async fn list_rights(
 	State(state): State<AppState>,
 	Extension(admin): Extension<AuthUser>,

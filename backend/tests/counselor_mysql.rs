@@ -69,7 +69,7 @@ async fn mysql_counselor_class_tracking_and_ranking_flow()
 		log_level: "info".into(),
 	};
 	let pool = create_pool(&url).unwrap();
-	sqlx::query("UPDATE account SET password_hash=? WHERE uid='F01'")
+	sqlx::query("UPDATE account SET password_hash=?, must_change_password=0 WHERE uid='F01'")
 		.bind(hash_password(ADVISOR_PASSWORD))
 		.execute(&pool)
 		.await

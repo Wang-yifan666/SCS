@@ -2,24 +2,32 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { MOCK_DEMO_ACCOUNT, MockAuthError, mockLogin, type MockUser } from '../auth/mock-auth';
-	import { saveMockSession } from '../auth/mock-session';
+	import { login } from '../api/auth';
+	import { errorMessage as describeError } from '../api/client';
+	import { homePathFor } from '../auth/roles';
+	import { readSession, saveLoginSession } from '../auth/session';
 
 	let username = $state('');
 	let password = $state('');
 	let showPassword = $state(false);
 	let loading = $state(false);
 	let hydrated = $state(false);
-	let errorMessage = $state('');
-	let currentUser = $state<MockUser | null>(null);
+	let feedback = $state('');
 
 	onMount(() => {
+		const existing = readSession();
 		hydrated = true;
+
+		if (existing) {
+			const destination = existing.user.must_change_password
+				? '/change-password'
+				: homePathFor(existing.user.kind);
+			void goto(resolve(destination), { replaceState: true });
+		}
 	});
 
 	function clearFeedback() {
-		errorMessage = '';
-		currentUser = null;
+		feedback = '';
 	}
 
 	async function handleSubmit(event: SubmitEvent) {
@@ -28,28 +36,26 @@
 
 		const trimmedUsername = username.trim();
 		if (!trimmedUsername) {
-			currentUser = null;
-			errorMessage = '请输入用户名。';
+			feedback = '请输入用户名。';
 			return;
 		}
-
-		if (!password) {
-			currentUser = null;
-			errorMessage = '请输入密码。';
+		if (!password.trim()) {
+			feedback = '请输入密码。';
 			return;
 		}
 
 		loading = true;
-		errorMessage = '';
-		currentUser = null;
+		feedback = '';
 
 		try {
-			const user = await mockLogin(trimmedUsername, password);
-			currentUser = user;
-			saveMockSession(user);
-			await goto(resolve('/dashboard'));
+			const result = await login(trimmedUsername, password);
+			saveLoginSession(result);
+			const destination = result.user.must_change_password
+				? '/change-password'
+				: homePathFor(result.user.kind);
+			await goto(resolve(destination));
 		} catch (cause) {
-			errorMessage = cause instanceof MockAuthError ? cause.message : '登录失败，请稍后重试。';
+			feedback = describeError(cause, '登录失败，请稍后重试。');
 		} finally {
 			loading = false;
 		}
@@ -74,11 +80,14 @@
 	<div
 		class="mt-6 rounded-xl border border-accent/20 bg-midnight px-4 py-3 text-xs leading-5 text-muted"
 	>
-		<span class="font-medium text-accent">演示账号</span>
+		<span class="font-medium text-accent">初始密码</span>
 		<span class="mx-1.5 text-muted/50">·</span>
-		<code class="font-mono text-foreground">{MOCK_DEMO_ACCOUNT.username}</code>
-		<span class="mx-1 text-muted/50">/</span>
-		<code class="font-mono text-foreground">{MOCK_DEMO_ACCOUNT.password}</code>
+		<code class="font-mono text-foreground">STGU@&lt;uid&gt;</code>
+		<p class="mt-1.5">
+			用户名填学号/工号；初始密码填在下方密码栏。例如 A01 →
+			<code class="font-mono text-foreground">STGU@A01</code>，2501 →
+			<code class="font-mono text-foreground">STGU@2501</code>。首次登录后必须先修改密码。
+		</p>
 	</div>
 
 	<form class="mt-6 space-y-5" aria-busy={loading} method="post" novalidate onsubmit={handleSubmit}>
@@ -112,7 +121,7 @@
 					autocomplete="username"
 					autocapitalize="none"
 					spellcheck="false"
-					placeholder="请输入用户名"
+					placeholder="学号/工号，例如 2501"
 					class="h-12 w-full rounded-xl border border-line bg-midnight pr-4 pl-11 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 				/>
 			</div>
@@ -192,22 +201,13 @@
 			</div>
 		</div>
 
-		{#if errorMessage}
+		{#if feedback}
 			<p
 				id="login-error"
 				role="alert"
 				class="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm leading-5 text-danger"
 			>
-				{errorMessage}
-			</p>
-		{/if}
-
-		{#if currentUser}
-			<p
-				role="status"
-				class="rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-sm leading-5 text-success"
-			>
-				登录成功，欢迎回来，{currentUser.displayName}（{currentUser.roleLabel}）。
+				{feedback}
 			</p>
 		{/if}
 
@@ -239,7 +239,7 @@
 	<div
 		class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-5 text-xs text-muted"
 	>
-		<span>演示环境 · Mock 登录</span>
+		<span>演示环境 · 真实账号登录</span>
 		<a
 			href={resolve('/status')}
 			class="rounded-md text-accent transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
