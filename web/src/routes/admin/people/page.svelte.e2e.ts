@@ -3,6 +3,7 @@ import type { Person } from '../../../lib/api/admin';
 import { jsonReply, person, profile, session } from '../../../lib/test/e2e-fixtures';
 
 test('admin can create, approve, and reset a person through the UI', async ({ page }) => {
+	await page.setViewportSize({ width: 1618, height: 820 });
 	const admin = profile({
 		uid: 'A01',
 		full_name: '系统管理员',
@@ -118,6 +119,14 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 
 	await expect(page.getByText(/已创建 T9001/).first()).toBeVisible();
 	await expect(page.getByText(/已创建 T9001/).first()).toContainText('STGU@T9001');
+	const createMetrics = await page
+		.locator('[aria-labelledby="create-person-heading"]')
+		.evaluate((element) => ({
+			scrollHeight: element.scrollHeight,
+			clientHeight: element.clientHeight
+		}));
+	expect(createMetrics.scrollHeight).toBeLessThanOrEqual(createMetrics.clientHeight + 1);
+	expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(821);
 	const row = page.getByRole('row', { name: /T9001/ });
 	await expect(row).toContainText('待审核');
 	await expect(row).toContainText('需改密');
@@ -147,4 +156,60 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 		kind: 'STU',
 		cid: 'C1'
 	});
+});
+
+test('keeps the page fixed and scrolls only the people list', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 820 });
+	const admin = profile({
+		uid: 'A01',
+		full_name: '系统管理员',
+		kind: 'ADM',
+		must_change_password: false
+	});
+	const people = Array.from({ length: 30 }, (_, index) =>
+		person(`T${String(index + 1).padStart(3, '0')}`, {
+			full_name: `测试教师${index + 1}`,
+			kind: 'TEA',
+			state: 'ACTIVE',
+			must_change_password: false
+		})
+	);
+
+	await page.route('**/api/v1/auth/login', (route) => route.fulfill(jsonReply(session(admin))));
+	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(admin)));
+	await page.route('**/api/v1/admin/cohorts', (route) =>
+		route.fulfill(jsonReply([{ cid: 'C1', cname: '计算机一班', mid: 'CS', advisor: 'F01' }]))
+	);
+	await page.route('**/api/v1/admin/people*', (route) =>
+		route.fulfill(jsonReply({ items: people, total: people.length, page: 1, page_size: 100 }))
+	);
+
+	await page.goto('/');
+	await page.getByLabel('用户名', { exact: true }).fill('A01');
+	await page.getByLabel('密码', { exact: true }).fill('STGU@A01');
+	await page.getByRole('button', { name: '登录', exact: true }).click();
+
+	await expect(page).toHaveURL('/admin/people');
+	await page.getByRole('row', { name: /T001/ }).waitFor();
+
+	const pageMetrics = await page.evaluate(() => ({
+		innerHeight: window.innerHeight,
+		documentScrollHeight: document.documentElement.scrollHeight
+	}));
+	expect(pageMetrics.innerHeight).toBe(820);
+	expect(pageMetrics.documentScrollHeight).toBeLessThanOrEqual(pageMetrics.innerHeight + 1);
+
+	const scroller = page.locator('#people-list-scroll');
+	await scroller.waitFor();
+	const before = await scroller.evaluate((element) => ({
+		scrollHeight: element.scrollHeight,
+		clientHeight: element.clientHeight,
+		scrollTop: element.scrollTop
+	}));
+	expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
+
+	await scroller.hover();
+	await page.mouse.wheel(0, 600);
+	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

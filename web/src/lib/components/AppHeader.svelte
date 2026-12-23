@@ -21,7 +21,7 @@
 	}
 </script>
 
-<header class="border-b border-line/60 bg-midnight/90 backdrop-blur">
+<header class="shrink-0 border-b border-line/60 bg-midnight/90 backdrop-blur">
 	<div
 		class="mx-auto flex min-h-16 w-full max-w-[1320px] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8 lg:px-10"
 	>

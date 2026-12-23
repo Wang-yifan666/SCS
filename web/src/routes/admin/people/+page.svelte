@@ -279,15 +279,17 @@
 </svelte:head>
 
 {#if user}
-	<div class="min-h-screen bg-midnight text-foreground">
+	<div class="min-h-screen bg-midnight text-foreground xl:h-screen xl:overflow-hidden">
 		<div class="page-aura pointer-events-none fixed inset-0" aria-hidden="true"></div>
 		<div class="page-grid pointer-events-none fixed inset-0" aria-hidden="true"></div>
 
-		<div class="relative z-10 min-h-screen">
+		<div class="relative z-10 flex min-h-screen flex-col xl:h-full xl:min-h-0">
 			<AppHeader {user} homeHref="/admin/people" />
 
-			<main class="mx-auto w-full max-w-[1320px] px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
-				<div>
+			<main
+				class="mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-5 py-6 sm:px-8 lg:px-10 xl:min-h-0 xl:py-5"
+			>
+				<div class="shrink-0">
 					<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">
 						Admin workspace
 					</p>
@@ -299,27 +301,37 @@
 					</p>
 				</div>
 
-				{#if notice}
-					<p
-						role="status"
-						class="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm leading-6 text-success"
+				{#if notice || error}
+					<div
+						class="pointer-events-none fixed bottom-4 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 px-4 sm:bottom-6 xl:top-20 xl:right-8 xl:bottom-auto xl:left-auto xl:translate-x-0 xl:px-0"
 					>
-						{notice}
-					</p>
-				{/if}
-				{#if error}
-					<p
-						role="alert"
-						class="mt-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger"
-					>
-						{error}
-					</p>
+						<div class="pointer-events-auto space-y-2">
+							{#if notice}
+								<p
+									role="status"
+									class="rounded-xl border border-success/30 bg-surface/95 px-4 py-3 text-sm leading-6 text-success shadow-[var(--shadow-panel)] backdrop-blur"
+								>
+									{notice}
+								</p>
+							{/if}
+							{#if error}
+								<p
+									role="alert"
+									class="rounded-xl border border-danger/30 bg-surface/95 px-4 py-3 text-sm leading-6 text-danger shadow-[var(--shadow-panel)] backdrop-blur"
+								>
+									{error}
+								</p>
+							{/if}
+						</div>
+					</div>
 				{/if}
 
-				<div class="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
+				<div
+					class="mt-5 grid items-start gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] xl:items-stretch"
+				>
 					<section
 						aria-labelledby="create-person-heading"
-						class="rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
+						class="rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6 xl:min-h-0 xl:overflow-y-auto"
 					>
 						<h2 id="create-person-heading" class="text-lg font-semibold text-foreground">
 							新建人员
@@ -452,9 +464,9 @@
 
 					<section
 						aria-labelledby="people-list-heading"
-						class="min-w-0 rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
+						class="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6 xl:min-h-0"
 					>
-						<div class="flex flex-wrap items-center justify-between gap-3">
+						<div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
 							<div>
 								<h2 id="people-list-heading" class="text-lg font-semibold text-foreground">
 									人员列表
@@ -466,7 +478,7 @@
 						</div>
 
 						<form
-							class="mt-5 grid gap-3 rounded-2xl border border-line/70 bg-midnight/30 p-3.5 sm:grid-cols-[minmax(160px,1fr)_150px_150px_auto]"
+							class="mt-5 grid shrink-0 gap-3 rounded-2xl border border-line/70 bg-midnight/30 p-3.5 sm:grid-cols-[minmax(160px,1fr)_150px_150px_auto]"
 							role="search"
 							onsubmit={handleSearch}
 						>
@@ -532,36 +544,41 @@
 							</div>
 						</form>
 
-						{#if listLoading}
-							<p role="status" class="mt-6 flex items-center gap-2 text-sm text-muted">
-								<span
-									class="h-4 w-4 rounded-full border-2 border-line border-t-accent motion-safe:animate-spin"
-									aria-hidden="true"
-								></span>
-								正在加载人员列表…
-							</p>
-						{:else if listError}
-							<div class="mt-6 rounded-2xl border border-danger/30 bg-danger/10 p-4">
-								<p role="alert" class="text-sm leading-6 text-danger">{listError}</p>
-								<button
-									type="button"
-									onclick={() => void loadPeople()}
-									class="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-line px-3 text-xs font-medium text-foreground transition-colors hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
-								>
-									重试
-								</button>
-							</div>
-						{:else if people.length === 0}
-							<div
-								class="mt-6 rounded-2xl border border-dashed border-line/80 px-5 py-10 text-center"
-							>
-								<p class="text-sm text-muted">没有符合条件的人员。</p>
-							</div>
-						{:else}
-							<div class="mt-4 overflow-x-auto">
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+						<div
+							id="people-list-scroll"
+							role="region"
+							aria-label="人员列表滚动区"
+							tabindex="0"
+							class="mt-4 min-h-0 min-w-0 overflow-auto pr-1 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none xl:flex-1 xl:overscroll-contain"
+						>
+							{#if listLoading}
+								<p role="status" class="flex items-center gap-2 px-1 py-6 text-sm text-muted">
+									<span
+										class="h-4 w-4 rounded-full border-2 border-line border-t-accent motion-safe:animate-spin"
+										aria-hidden="true"
+									></span>
+									正在加载人员列表…
+								</p>
+							{:else if listError}
+								<div class="rounded-2xl border border-danger/30 bg-danger/10 p-4">
+									<p role="alert" class="text-sm leading-6 text-danger">{listError}</p>
+									<button
+										type="button"
+										onclick={() => void loadPeople()}
+										class="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-line px-3 text-xs font-medium text-foreground transition-colors hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+									>
+										重试
+									</button>
+								</div>
+							{:else if people.length === 0}
+								<div class="rounded-2xl border border-dashed border-line/80 px-5 py-10 text-center">
+									<p class="text-sm text-muted">没有符合条件的人员。</p>
+								</div>
+							{:else}
 								<table class="w-full min-w-[680px] border-collapse text-left text-sm">
 									<caption class="sr-only">人员列表，包含审核、重置密码和停用操作</caption>
-									<thead>
+									<thead class="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--color-line)]">
 										<tr class="text-[11px] font-medium tracking-wide text-muted uppercase">
 											<th scope="col" class="py-2 pr-4 font-medium">账号</th>
 											<th scope="col" class="py-2 pr-4 font-medium">姓名</th>
@@ -653,12 +670,12 @@
 										{/each}
 									</tbody>
 								</table>
-							</div>
-							<p class="mt-4 text-[11px] leading-5 text-muted">
-								列表最多显示前 100
-								条。重置密码不会改变姓名、行政班或账号状态；管理员账号不能在此重置或停用。
-							</p>
-						{/if}
+								<p class="mt-4 text-[11px] leading-5 text-muted">
+									列表最多显示前 100
+									条。重置密码不会改变姓名、行政班或账号状态；管理员账号不能在此重置或停用。
+								</p>
+							{/if}
+						</div>
 					</section>
 				</div>
 			</main>
