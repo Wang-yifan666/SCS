@@ -1,0 +1,122 @@
+import { expect, test } from '@playwright/test';
+import type { Person } from '../../../lib/api/admin';
+import { jsonReply, person, profile, session } from '../../../lib/test/e2e-fixtures';
+
+test('admin can create, approve, and reset a person through the UI', async ({ page }) => {
+	const admin = profile({
+		uid: 'A01',
+		full_name: '系统管理员',
+		kind: 'ADM',
+		must_change_password: false
+	});
+	const people: Person[] = [];
+
+	await page.route('**/api/v1/auth/login', (route) => route.fulfill(jsonReply(session(admin))));
+	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(admin)));
+	await page.route('**/api/v1/admin/**', async (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const path = url.pathname;
+		const method = request.method();
+
+		if (method === 'GET' && path === '/api/v1/admin/people') {
+			const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+			const state = url.searchParams.get('state') ?? '';
+			const kind = url.searchParams.get('kind') ?? '';
+			const items = people.filter(
+				(item) =>
+					(!q || item.uid.toLowerCase().includes(q) || item.full_name.toLowerCase().includes(q)) &&
+					(!state || item.state === state) &&
+					(!kind || item.kind === kind)
+			);
+			await route.fulfill(jsonReply({ items, total: items.length, page: 1, page_size: 100 }));
+			return;
+		}
+
+		if (method === 'POST' && path === '/api/v1/admin/people') {
+			const body = request.postDataJSON() as {
+				uid: string;
+				full_name: string;
+				kind: Person['kind'];
+				cid?: string;
+			};
+			const created: Person = {
+				...person(body.uid, {
+					full_name: body.full_name,
+					kind: body.kind,
+					state: 'PENDING',
+					must_change_password: true
+				}),
+				cid: body.kind === 'STU' ? (body.cid ?? null) : null
+			};
+			people.push(created);
+			await route.fulfill(jsonReply(created, { status: 201 }));
+			return;
+		}
+
+		const approveMatch = path.match(/^\/api\/v1\/admin\/registrations\/([^/]+)\/(approve|reject)$/);
+		if (method === 'POST' && approveMatch) {
+			const uid = decodeURIComponent(approveMatch[1]);
+			const action = approveMatch[2];
+			const target = people.find((item) => item.uid === uid);
+			if (!target) {
+				await route.fulfill(
+					jsonReply(null, { status: 404, code: 'REGISTRATION_NOT_FOUND', message: '申请不存在' })
+				);
+				return;
+			}
+			target.state = action === 'approve' ? 'ACTIVE' : 'REJECTED';
+			target.reviewer = admin.uid;
+			target.reviewed_at = '2026-12-24T00:00:00';
+			await route.fulfill(jsonReply(target));
+			return;
+		}
+
+		const resetMatch = path.match(/^\/api\/v1\/admin\/people\/([^/]+)\/reset-password$/);
+		if (method === 'POST' && resetMatch) {
+			const uid = decodeURIComponent(resetMatch[1]);
+			const target = people.find((item) => item.uid === uid);
+			if (!target) {
+				await route.fulfill(
+					jsonReply(null, { status: 404, code: 'ACCOUNT_NOT_FOUND', message: '人员不存在' })
+				);
+				return;
+			}
+			target.must_change_password = true;
+			await route.fulfill(jsonReply(target));
+			return;
+		}
+
+		await route.fulfill(
+			jsonReply(null, { status: 404, code: 'NOT_FOUND', message: '未模拟该管理接口' })
+		);
+	});
+
+	await page.goto('/');
+	await page.getByLabel('用户名', { exact: true }).fill('A01');
+	await page.getByLabel('密码', { exact: true }).fill('STGU@A01');
+	await page.getByRole('button', { name: '登录', exact: true }).click();
+
+	await expect(page).toHaveURL('/admin/people');
+	await expect(page.getByRole('heading', { name: '人员管理', level: 1 })).toBeVisible();
+
+	await page.getByLabel('账号', { exact: true }).fill('T9001');
+	await page.getByLabel('姓名', { exact: true }).fill('测试教师');
+	await page.getByRole('button', { name: '新建人员', exact: true }).click();
+
+	await expect(page.getByText(/已创建 T9001/).first()).toBeVisible();
+	await expect(page.getByText(/已创建 T9001/).first()).toContainText('STGU@T9001');
+	const row = page.getByRole('row', { name: /T9001/ });
+	await expect(row).toContainText('待审核');
+	await expect(row).toContainText('需改密');
+
+	await row.getByRole('button', { name: '通过', exact: true }).click();
+	await expect(page.getByText(/已通过 T9001 的审核/).first()).toBeVisible();
+	await expect(row).toContainText('正常');
+	await expect(row.getByRole('button', { name: '重置密码', exact: true })).toBeVisible();
+
+	page.once('dialog', (dialog) => dialog.accept());
+	await row.getByRole('button', { name: '重置密码', exact: true }).click();
+	await expect(page.getByText(/已将 T9001 的密码重置为 STGU@T9001/).first()).toBeVisible();
+	await expect(row).toContainText('需改密');
+});
