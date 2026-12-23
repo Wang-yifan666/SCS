@@ -10,19 +10,30 @@
 		isAuthExpired,
 		isPasswordChangeRequired
 	} from '../../lib/api/client';
+	import type {
+		StudentEnrollment,
+		StudentOverview,
+		StudentScheduleEntry
+	} from '../../lib/api/student';
+	import {
+		getStudentEnrollments,
+		getStudentOverview,
+		getStudentSchedule
+	} from '../../lib/api/student';
 	import { homePathFor, ROLE_LABELS } from '../../lib/auth/roles';
 	import { clearSession, requireSession } from '../../lib/auth/session';
 	import {
-		MOCK_COURSES,
-		MOCK_PERIODS,
-		MOCK_SCHEDULE,
-		MOCK_STUDENT,
-		MOCK_TERM,
-		MOCK_TODOS,
-		MOCK_WEEK_DAYS
-	} from '../../lib/dashboard/mock-data';
+		buildTodos,
+		buildWeekSchedule,
+		courseTone,
+		formatTermLabel,
+		summarizeCourses
+	} from '../../lib/dashboard/model';
 
 	let user = $state<Profile | null>(null);
+	let overview = $state<StudentOverview | null>(null);
+	let enrollments = $state<StudentEnrollment[]>([]);
+	let schedule = $state<StudentScheduleEntry[]>([]);
 	let loadError = $state('');
 
 	onMount(() => {
@@ -47,6 +58,14 @@
 				return;
 			}
 
+			const [overviewData, enrollmentData, scheduleData] = await Promise.all([
+				getStudentOverview(session.token),
+				getStudentEnrollments(session.token),
+				getStudentSchedule(session.token)
+			]);
+			overview = overviewData;
+			enrollments = enrollmentData;
+			schedule = scheduleData;
 			user = session.user;
 		} catch (cause) {
 			if (isAuthExpired(cause)) {
@@ -67,57 +86,52 @@
 		await goto(resolve('/'), { replaceState: true });
 	}
 
-	const gradedCourses = MOCK_COURSES.filter((course) => course.score !== null);
-	const pendingCount = MOCK_COURSES.length - gradedCourses.length;
-	const totalCredits = MOCK_COURSES.reduce((sum, course) => sum + course.credits, 0);
-	const gradedCredits = gradedCourses.reduce((sum, course) => sum + course.credits, 0);
-	const pendingCredits = MOCK_COURSES.filter((course) => course.score === null).reduce(
-		(sum, course) => sum + course.credits,
-		0
+	const currentTerm = $derived(overview?.current_term ?? null);
+	const currentCourses = $derived(
+		currentTerm ? enrollments.filter((course) => course.tid === currentTerm.tid) : []
 	);
-	const averageScore =
-		gradedCourses.length === 0
-			? null
-			: gradedCourses.reduce((sum, course) => sum + (course.score ?? 0), 0) / gradedCourses.length;
-	const averageScoreLabel = averageScore === null ? '—' : averageScore.toFixed(1);
-	const creditProgress = totalCredits === 0 ? 0 : gradedCredits / totalCredits;
-	const creditProgressLabel = Math.round(creditProgress * 100);
-	const totalCreditsLabel = totalCredits.toFixed(1);
-	const gradedCreditsLabel = gradedCredits.toFixed(1);
+	const summary = $derived(summarizeCourses(currentCourses));
+	const todos = $derived(buildTodos(currentCourses));
+	const termLabel = $derived(formatTermLabel(currentTerm));
+	const currentSchedule = $derived(
+		currentTerm ? schedule.filter((entry) => entry.tid === currentTerm.tid) : []
+	);
+	const weekSchedule = $derived(buildWeekSchedule(currentSchedule, new Date()));
 
 	const RING_RADIUS = 42;
 	const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-	const stats = [
+	const stats = $derived([
 		{
 			label: '在修课程',
-			value: String(MOCK_COURSES.length),
+			value: String(summary.total),
 			unit: '门',
-			detail: `共 ${totalCreditsLabel} 学分`,
+			detail:
+				summary.total === 0 ? '当前学期暂无选课' : `共 ${summary.totalCredits.toFixed(1)} 学分`,
 			icon: 'book'
 		},
 		{
 			label: '已出成绩',
-			value: String(gradedCourses.length),
+			value: String(summary.graded),
 			unit: '门',
-			detail: `还有 ${pendingCount} 门待录入`,
+			detail: summary.pending === 0 ? '本学期成绩均已出分' : `还有 ${summary.pending} 门待录入`,
 			icon: 'award'
 		},
 		{
 			label: '当前均分',
-			value: averageScoreLabel,
+			value: summary.averageScoreLabel,
 			unit: '分',
-			detail: '按已出成绩课程计算',
+			detail: '按本学期已出成绩课程计算',
 			icon: 'trending'
 		},
 		{
 			label: '待办事项',
-			value: String(MOCK_TODOS.length),
+			value: String(todos.length),
 			unit: '项',
-			detail: '及时处理课程任务',
+			detail: '课程评价与成绩提醒',
 			icon: 'tasks'
 		}
-	] as const;
+	]);
 
 	const sectionLinks = [
 		{ label: '本周课表', icon: 'calendar', href: '#schedule' },
@@ -125,23 +139,6 @@
 		{ label: '学业进度', icon: 'target', href: '#progress' },
 		{ label: '待办事项', icon: 'tasks', href: '#tasks' }
 	];
-
-	const courseByCode = new Map(MOCK_COURSES.map((course) => [course.code, course]));
-	const scheduleLookup = new Map(MOCK_SCHEDULE.map((slot) => [`${slot.day}-${slot.period}`, slot]));
-	const scheduleGrid = MOCK_PERIODS.map((period) => ({
-		...period,
-		cells: MOCK_WEEK_DAYS.map((day) => {
-			const slot = scheduleLookup.get(`${day}-${period.id}`);
-			const course = slot ? courseByCode.get(slot.code) : undefined;
-			return { day, slot, course };
-		})
-	}));
-	const courseTone: Record<string, string> = {
-		DB: 'border-accent/25 bg-primary/30',
-		DS: 'border-accent/20 bg-accent/10',
-		C: 'border-primary/50 bg-primary/20',
-		LAB: 'border-accent/30 bg-accent/15'
-	};
 </script>
 
 <svelte:head>
@@ -213,12 +210,6 @@
 							>
 								修改密码
 							</a>
-							<span
-								class="hidden items-center gap-1.5 rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-[11px] font-medium text-accent sm:inline-flex"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-								演示数据
-							</span>
 							<span class="hidden h-6 w-px bg-line/70 sm:block" aria-hidden="true"></span>
 							<span class="flex min-w-0 items-center gap-2">
 								<span
@@ -273,7 +264,11 @@
 									欢迎回来，<span class="text-accent">{user.full_name}</span>
 								</h1>
 								<p class="mt-3 text-sm leading-6 text-muted sm:text-[15px]">
-									{MOCK_TERM} · 这里汇总了你的课程、成绩和待办事项。
+									{#if currentTerm}
+										{termLabel} · 这里汇总了你的课程、成绩和待办事项。
+									{:else}
+										当前没有进行中的学期，这里展示你的学籍信息和可用数据。
+									{/if}
 								</p>
 								<div class="mt-6 flex flex-wrap items-center gap-3">
 									<a
@@ -326,7 +321,15 @@
 								<div class="flex flex-wrap items-center justify-between gap-3">
 									<div>
 										<h2 class="text-base font-semibold text-foreground">本周课表</h2>
-										<p class="mt-1 text-xs text-muted">周一至周五 · 6 个上课时段</p>
+										<p class="mt-1 text-xs text-muted">
+											{#if weekSchedule.entryCount > 0}
+												{weekSchedule.weekStart} 至 {weekSchedule.weekEnd} · 6 个上课时段
+											{:else if currentTerm}
+												{weekSchedule.weekStart} 至 {weekSchedule.weekEnd} · 本周暂无排课
+											{:else}
+												当前没有进行中的学期
+											{/if}
+										</p>
 									</div>
 									<span
 										class="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-[11px] font-medium text-accent"
@@ -335,44 +338,67 @@
 									</span>
 								</div>
 
-								<div class="mt-5 overflow-x-auto pb-1">
-									<div class="grid min-w-[560px] grid-cols-[58px_repeat(5,minmax(0,1fr))] gap-2">
-										<div aria-hidden="true"></div>
-										{#each MOCK_WEEK_DAYS as day (day)}
-											<div class="pb-1 text-center text-[11px] font-medium text-muted">{day}</div>
-										{/each}
-
-										{#each scheduleGrid as period (period.id)}
-											<div
-												class="flex min-h-24 flex-col justify-center rounded-xl border border-line/50 bg-midnight/30 px-2 py-2 text-center"
-											>
-												<span class="text-[11px] font-medium text-foreground">{period.label}</span>
-												<span class="mt-0.5 text-[10px] text-muted">{period.time}</span>
-											</div>
-											{#each period.cells as cell (cell.day)}
-												{#if cell.slot && cell.course}
-													<div
-														class="flex min-h-24 flex-col rounded-xl border p-2.5 text-left {courseTone[
-															cell.course.code
-														] ?? 'border-line/70 bg-midnight/30'}"
-													>
-														<p class="text-xs leading-4 font-medium text-foreground">
-															{cell.course.title}
-														</p>
-														<p class="mt-auto pt-2 text-[10px] leading-3 text-muted">
-															{cell.slot.room} · {cell.course.teacher}
-														</p>
-													</div>
-												{:else}
-													<div
-														class="min-h-24 rounded-xl border border-dashed border-line/50 bg-midnight/20"
-													></div>
-												{/if}
-											{/each}
-										{/each}
+								{#if weekSchedule.entryCount === 0}
+									<div
+										class="mt-5 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center"
+									>
+										<p class="text-sm text-muted">
+											{currentTerm ? '本周暂无排课记录。' : '当前没有进行中的学期，暂无课表。'}
+										</p>
 									</div>
-								</div>
-								<p class="mt-2 text-[11px] text-muted sm:hidden">左右滑动查看完整课表</p>
+								{:else}
+									<div class="mt-5 overflow-x-auto pb-1">
+										<div
+											class="grid gap-2"
+											style={`min-width:${
+												weekSchedule.weekDays.length > 5 ? 720 : 560
+											}px;grid-template-columns:58px repeat(${weekSchedule.weekDays.length}, minmax(0, 1fr));`}
+										>
+											<div aria-hidden="true"></div>
+											{#each weekSchedule.weekDays as day (day.index)}
+												<div class="pb-1 text-center text-[11px] font-medium text-muted">
+													{day.label}
+												</div>
+											{/each}
+
+											{#each weekSchedule.periods as period (period.id)}
+												<div
+													class="flex min-h-24 flex-col justify-center rounded-xl border border-line/50 bg-midnight/30 px-2 py-2 text-center"
+												>
+													<span class="text-[11px] font-medium text-foreground">
+														{period.label}
+													</span>
+													<span class="mt-0.5 text-[10px] text-muted">{period.time}</span>
+												</div>
+												{#each period.cells as cell (cell.day.index)}
+													{#if cell.entries.length > 0}
+														<div class="flex min-h-24 flex-col gap-2">
+															{#each cell.entries as entry (entry.oid + '-' + entry.rid)}
+																<div
+																	class="flex min-h-24 flex-1 flex-col rounded-xl border p-2.5 text-left {courseTone(
+																		entry.code
+																	)}"
+																>
+																	<p class="text-xs leading-4 font-medium text-foreground">
+																		{entry.title}
+																	</p>
+																	<p class="mt-auto pt-2 text-[10px] leading-3 text-muted">
+																		{entry.rid} · {entry.teacher_name}
+																	</p>
+																</div>
+															{/each}
+														</div>
+													{:else}
+														<div
+															class="min-h-24 rounded-xl border border-dashed border-line/50 bg-midnight/20"
+														></div>
+													{/if}
+												{/each}
+											{/each}
+										</div>
+									</div>
+									<p class="mt-2 text-[11px] text-muted sm:hidden">左右滑动查看完整课表</p>
+								{/if}
 							</section>
 
 							<section
@@ -408,23 +434,29 @@
 												stroke-width="9"
 												stroke-linecap="round"
 												stroke-dasharray={RING_CIRCUMFERENCE}
-												stroke-dashoffset={RING_CIRCUMFERENCE * (1 - creditProgress)}
+												stroke-dashoffset={RING_CIRCUMFERENCE * (1 - summary.creditProgress)}
 											/>
 										</svg>
 										<div class="absolute inset-0 flex flex-col items-center justify-center">
 											<span class="text-2xl font-semibold tracking-tight text-foreground">
-												{creditProgressLabel}%
+												{summary.creditProgressLabel}%
 											</span>
 											<span class="mt-1 text-[10px] text-muted">已出分学分</span>
 										</div>
 									</div>
 									<div class="min-w-0">
 										<p class="text-sm font-medium text-foreground">
-											{gradedCreditsLabel} / {totalCreditsLabel}
+											{summary.gradedCredits.toFixed(1)} / {summary.totalCredits.toFixed(1)}
 										</p>
 										<p class="mt-1 text-xs text-muted">学分已出分</p>
 										<p class="mt-4 text-xs leading-5 text-muted">
-											还有 {pendingCount} 门课程（{pendingCredits.toFixed(1)} 学分）待录入成绩。
+											{#if currentCourses.length === 0}
+												当前学期暂无选课记录。
+											{:else if summary.pending > 0}
+												还有 {summary.pending} 门课程（{summary.pendingCredits.toFixed(1)} 学分）待录入成绩。
+											{:else}
+												本学期成绩均已录入。
+											{/if}
 										</p>
 									</div>
 								</div>
@@ -436,16 +468,20 @@
 									<dl class="mt-3 space-y-2.5 text-xs">
 										<div class="flex items-start justify-between gap-3">
 											<dt class="text-muted">专业</dt>
-											<dd class="text-right font-medium text-foreground">{MOCK_STUDENT.major}</dd>
+											<dd class="text-right font-medium text-foreground">
+												{overview?.major ?? '—'}
+											</dd>
 										</div>
 										<div class="flex items-start justify-between gap-3">
 											<dt class="text-muted">行政班</dt>
-											<dd class="text-right font-medium text-foreground">{MOCK_STUDENT.cohort}</dd>
+											<dd class="text-right font-medium text-foreground">
+												{overview?.cohort_name ?? '—'}
+											</dd>
 										</div>
 										<div class="flex items-start justify-between gap-3">
 											<dt class="text-muted">辅导员</dt>
 											<dd class="text-right font-medium text-foreground">
-												{MOCK_STUDENT.advisor}
+												{overview?.advisor_name ?? '—'}
 											</dd>
 										</div>
 									</dl>
@@ -459,54 +495,62 @@
 								<div class="flex flex-wrap items-center justify-between gap-3">
 									<div>
 										<h2 class="text-base font-semibold text-foreground">成绩记录</h2>
-										<p class="mt-1 text-xs text-muted">已出分课程与待录入情况</p>
+										<p class="mt-1 text-xs text-muted">本学期课程与成绩</p>
 									</div>
 									<span
 										class="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-[11px] font-medium text-accent"
 									>
-										均分 {averageScoreLabel}
+										均分 {summary.averageScoreLabel}
 									</span>
 								</div>
 
-								<div class="mt-4 divide-y divide-line/60">
-									{#each MOCK_COURSES as course (course.code)}
-										<div class="py-3.5 first:pt-0 last:pb-0">
-											<div class="flex items-start justify-between gap-4">
-												<div class="min-w-0">
-													<p class="text-sm font-medium text-foreground">{course.title}</p>
-													<p class="mt-1 text-xs text-muted">
-														{course.teacher} · {course.credits.toFixed(1)} 学分
-													</p>
-													{#if course.score !== null}
-														<div
-															class="mt-2 h-1 w-full max-w-xs overflow-hidden rounded-full bg-midnight/50"
-															aria-hidden="true"
-														>
+								{#if currentCourses.length === 0}
+									<div
+										class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center"
+									>
+										<p class="text-sm text-muted">当前学期暂无课程记录。</p>
+									</div>
+								{:else}
+									<div class="mt-4 divide-y divide-line/60">
+										{#each currentCourses as course (course.oid)}
+											<div class="py-3.5 first:pt-0 last:pb-0">
+												<div class="flex items-start justify-between gap-4">
+													<div class="min-w-0">
+														<p class="text-sm font-medium text-foreground">{course.title}</p>
+														<p class="mt-1 text-xs text-muted">
+															{course.teacher_name} · {course.credits.toFixed(1)} 学分
+														</p>
+														{#if course.score !== null}
 															<div
-																class="h-full rounded-full bg-accent"
-																style:width={`${course.score}%`}
-															></div>
+																class="mt-2 h-1 w-full max-w-xs overflow-hidden rounded-full bg-midnight/50"
+																aria-hidden="true"
+															>
+																<div
+																	class="h-full rounded-full bg-accent"
+																	style:width={`${course.score}%`}
+																></div>
+															</div>
+														{/if}
+													</div>
+													{#if course.score !== null}
+														<div class="text-right">
+															<p class="text-xl font-semibold text-foreground tabular-nums">
+																{course.score}
+															</p>
+															<p class="text-[10px] text-muted">分</p>
 														</div>
+													{:else}
+														<span
+															class="shrink-0 rounded-full border border-line/70 px-2.5 py-1 text-[11px] text-muted"
+														>
+															待录入
+														</span>
 													{/if}
 												</div>
-												{#if course.score !== null}
-													<div class="text-right">
-														<p class="text-xl font-semibold text-foreground tabular-nums">
-															{course.score}
-														</p>
-														<p class="text-[10px] text-muted">分</p>
-													</div>
-												{:else}
-													<span
-														class="shrink-0 rounded-full border border-line/70 px-2.5 py-1 text-[11px] text-muted"
-													>
-														待录入
-													</span>
-												{/if}
 											</div>
-										</div>
-									{/each}
-								</div>
+										{/each}
+									</div>
+								{/if}
 							</section>
 
 							<section
@@ -518,33 +562,40 @@
 									<span
 										class="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-[11px] font-medium text-accent"
 									>
-										{MOCK_TODOS.length} 项
+										{todos.length} 项
 									</span>
 								</div>
-								<ul class="mt-4 space-y-3">
-									{#each MOCK_TODOS as todo (todo.title)}
-										<li class="rounded-2xl border border-line/60 bg-midnight/30 p-3.5">
-											<div class="flex items-start gap-3">
-												<span
-													class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-													aria-hidden="true"
-												></span>
-												<div class="min-w-0 flex-1">
-													<p class="text-sm leading-5 font-medium text-foreground">{todo.title}</p>
-													<p class="mt-1 text-xs text-muted">{todo.detail}</p>
+								{#if todos.length === 0}
+									<div
+										class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center"
+									>
+										<p class="text-sm text-muted">当前没有待办事项。</p>
+									</div>
+								{:else}
+									<ul class="mt-4 space-y-3">
+										{#each todos as todo (todo.title)}
+											<li class="rounded-2xl border border-line/60 bg-midnight/30 p-3.5">
+												<div class="flex items-start gap-3">
+													<span
+														class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+														aria-hidden="true"
+													></span>
+													<div class="min-w-0 flex-1">
+														<p class="text-sm leading-5 font-medium text-foreground">
+															{todo.title}
+														</p>
+														<p class="mt-1 text-xs text-muted">{todo.detail}</p>
+													</div>
+													<span
+														class="shrink-0 rounded-full border border-accent/20 bg-accent/10 px-2 py-0.5 text-[10px] text-accent"
+													>
+														{todo.tag}
+													</span>
 												</div>
-												<span
-													class="shrink-0 rounded-full border border-accent/20 bg-accent/10 px-2 py-0.5 text-[10px] text-accent"
-												>
-													{todo.tag}
-												</span>
-											</div>
-										</li>
-									{/each}
-								</ul>
-								<p class="mt-4 text-[11px] leading-5 text-muted">
-									当前为界面演示数据，后续将接入真实课程与任务数据。
-								</p>
+											</li>
+										{/each}
+									</ul>
+								{/if}
 							</section>
 						</div>
 					</div>
