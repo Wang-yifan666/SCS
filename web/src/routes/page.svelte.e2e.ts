@@ -78,6 +78,12 @@ test('logs in a student through the API and redirects to the workbench', async (
 	await expect(page).toHaveURL('/dashboard');
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('欢迎回来');
 	await expect(page.getByText('演示数据', { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('banner').getByRole('button', { name: '退出登录', exact: true })
+	).toBeVisible();
+	await expect(
+		page.locator('aside').getByRole('button', { name: '退出登录', exact: true })
+	).toHaveCount(0);
 });
 
 test('forces an initial-password change before entering the workbench', async ({ page }) => {

@@ -190,35 +190,11 @@
 						系统状态
 					</a>
 				</nav>
-
-				<div class="mt-auto rounded-2xl border border-line/70 bg-midnight/40 p-3">
-					<div class="flex items-center gap-3">
-						<span
-							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/30 text-sm font-semibold text-foreground"
-							aria-hidden="true"
-						>
-							{user.full_name.slice(0, 1)}
-						</span>
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-sm font-medium text-foreground">{user.full_name}</p>
-							<p class="text-[11px] text-muted">{ROLE_LABELS[user.kind]} · {user.uid}</p>
-						</div>
-						<button
-							type="button"
-							onclick={signOut}
-							aria-label="退出登录"
-							title="退出登录"
-							class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
-						>
-							<DashboardIcon name="logout" class="h-4 w-4" />
-						</button>
-					</div>
-				</div>
 			</aside>
 
 			<div class="flex min-w-0 flex-1 flex-col">
 				<header class="sticky top-0 z-30 border-b border-line/60 bg-midnight px-4 sm:px-8 lg:px-10">
-					<div class="flex h-16 items-center justify-between gap-4">
+					<div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
 						<div class="flex min-w-0 items-center gap-3">
 							<div class="lg:hidden">
 								<BrandMark href="/dashboard" />
@@ -230,7 +206,7 @@
 							</div>
 						</div>
 
-						<div class="flex items-center gap-2 sm:gap-3">
+						<div class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
 							<a
 								href={resolve('/change-password')}
 								class="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:inline-flex"
@@ -243,14 +219,30 @@
 								<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
 								演示数据
 							</span>
+							<span class="hidden h-6 w-px bg-line/70 sm:block" aria-hidden="true"></span>
+							<span class="flex min-w-0 items-center gap-2">
+								<span
+									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/30 text-xs font-semibold text-foreground"
+									aria-hidden="true"
+								>
+									{user.full_name.slice(0, 1)}
+								</span>
+								<span class="hidden min-w-0 leading-tight sm:block">
+									<span class="block max-w-32 truncate text-xs font-medium text-foreground">
+										{user.full_name}
+									</span>
+									<span class="block text-[10px] text-muted">
+										{ROLE_LABELS[user.kind]} · {user.uid}
+									</span>
+								</span>
+							</span>
 							<button
 								type="button"
 								onclick={signOut}
-								aria-label="退出登录"
-								title="退出登录"
-								class="flex h-10 w-10 items-center justify-center rounded-xl border border-line/70 text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none lg:hidden"
+								class="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
 							>
-								<DashboardIcon name="logout" class="h-[18px] w-[18px]" />
+								<DashboardIcon name="logout" class="h-3.5 w-3.5" />
+								退出登录
 							</button>
 						</div>
 					</div>

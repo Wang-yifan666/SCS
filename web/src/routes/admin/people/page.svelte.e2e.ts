@@ -112,6 +112,9 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 
 	await expect(page).toHaveURL('/admin/people');
 	await expect(page.getByRole('heading', { name: '人员管理', level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole('banner').getByRole('button', { name: '退出登录', exact: true })
+	).toBeVisible();
 
 	await page.getByLabel('账号', { exact: true }).fill('T9001');
 	await page.getByLabel('姓名', { exact: true }).fill('测试教师');
