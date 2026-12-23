@@ -65,6 +65,8 @@ HTTP 200 示例中的令牌为占位文本：
 
 令牌有效期 900 秒，无刷新接口。中间件校验 HS256 签名、sub、role、iat 和 exp，并重新查询账号、角色和 `must_change_password`；因此管理员重置密码后，旧令牌的下一次请求会立即被拦截。`must_change_password` 不写入 JWT。
 
+登录失败统一按凭证错误处理：用户名或密码格式不合法、账号不存在、密码错误、哈希无法验证等情况都返回 HTTP 401 `INVALID_CREDENTIALS`，message 为“账号或密码错误”。服务端不会区分“用户不存在”和“密码错误”，也不单独提示登录输入格式问题，避免被用来探测账号是否存在；活动账号在密码正确后才继续返回待审、驳回或停用等状态。
+
 ## 修改密码
 
 `POST /api/v1/auth/change-password`
@@ -138,7 +140,7 @@ HTTP 200 示例中的令牌为占位文本：
 | 400 | INVALID_INPUT | 请求格式、字段、分页或新密码策略错误 |
 | 400 | INVALID_CURRENT_PASSWORD | 主动改密时当前密码缺失或错误 |
 | 400 | PASSWORD_UNCHANGED | 新密码与当前密码相同 |
-| 401 | INVALID_CREDENTIALS | 账号或密码错误 |
+| 401 | INVALID_CREDENTIALS | 登录失败：格式不合法、账号不存在或密码错误，统一提示“账号或密码错误” |
 | 401 | UNAUTHORIZED | 令牌缺失、无效、过期或身份已失效 |
 | 403 | PASSWORD_CHANGE_REQUIRED | 初始密码尚未修改 |
 | 403 | FORBIDDEN | 角色或资源权限不足 |

@@ -15,7 +15,7 @@ SCS（Student Course System，学生课程系统）的 Web 客户端，使用 Sv
 
 ## 认证与联调
 
-- 登录调用 `POST /api/v1/auth/login`，JWT 与用户信息保存在 `sessionStorage`（`src/lib/auth/session.ts`）。
+- 登录调用 `POST /api/v1/auth/login`，JWT 与用户信息保存在 `sessionStorage`（`src/lib/auth/session.ts`）。登录失败统一展示“账号或密码错误”，不区分用户不存在、密码错误或输入格式，避免账号枚举。
 - 登录响应中的 `must_change_password` 为 true 时跳转到 `/change-password`；其他受保护页面也会调用 `/users/me` 重新校验，收到 401 清除会话并回到登录页，收到 403 `PASSWORD_CHANGE_REQUIRED` 则跳到改密页。
 - 修改密码调用 `POST /api/v1/auth/change-password`；首次登录/管理员重置后的强制改密页只需填写新密码和确认，不再要求当前密码；完成首次改密后的主动改密仍需当前密码。成功后原令牌继续有效，并按角色跳转：学生 → `/dashboard`，管理员 → `/admin/people`，教师/辅导员 → `/workspace`。
 - 管理员人员管理调用 `/admin/people`、`/admin/registrations/{uid}/approve|reject` 和 `/admin/people/{uid}/reset-password`。新建账号的初始密码统一为 `STGU@uid`，由后端写入，前端不传密码。

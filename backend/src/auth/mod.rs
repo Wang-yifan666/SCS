@@ -289,8 +289,11 @@ impl AuthService
 
 	pub(crate) async fn login(&self, input: Login) -> Result<Session>
 	{
-		validate_uid(&input.uid)?;
-		password::validate_login(&input.password)?;
+		// 登录统一按凭证错误处理：不向调用方区分账号不存在、密码错误或输入格式不合法。
+		if validate_uid(&input.uid).is_err() || password::validate_login(&input.password).is_err()
+		{
+			return Err(AppError::InvalidCredentials);
+		}
 		let mut account = self.accounts.credentials(&input.uid).await?;
 		let hash = account.as_mut().and_then(|a| a.password_hash.take());
 		password::verify(input.password, hash).await?;

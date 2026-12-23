@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { login } from '../api/auth';
-	import { ApiError, errorMessage as describeError } from '../api/client';
+	import { errorMessage as describeError } from '../api/client';
 	import { homePathFor } from '../auth/roles';
 	import { readSession, saveLoginSession } from '../auth/session';
 
@@ -39,22 +39,8 @@
 			feedback = '请输入用户名。';
 			return;
 		}
-		if (/^STGU@/i.test(trimmedUsername)) {
-			feedback = '初始密码应填在“密码”栏；用户名请填写学号或工号（例如 2501、A01）。';
-			return;
-		}
-		if (!/^[A-Za-z0-9_-]{1,20}$/.test(trimmedUsername)) {
-			feedback = '用户名格式不正确：请填写 1–20 位学号或工号（字母、数字、下划线或短横线）。';
-			return;
-		}
-
 		if (!password.trim()) {
 			feedback = '请输入密码。';
-			return;
-		}
-		const passwordLength = [...password].length;
-		if (passwordLength < 6 || passwordLength > 128) {
-			feedback = '密码长度需为 6–128 个字符。';
 			return;
 		}
 
@@ -69,11 +55,7 @@
 				: homePathFor(result.user.kind);
 			await goto(resolve(destination));
 		} catch (cause) {
-			if (cause instanceof ApiError && cause.code === 'INVALID_INPUT') {
-				feedback = '用户名或密码格式不正确：用户名填写学号/工号，密码长度需为 6–128 个字符。';
-			} else {
-				feedback = describeError(cause, '登录失败，请稍后重试。');
-			}
+			feedback = describeError(cause, '登录失败，请稍后重试。');
 		} finally {
 			loading = false;
 		}

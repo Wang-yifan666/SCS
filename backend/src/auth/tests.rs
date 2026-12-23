@@ -435,6 +435,14 @@ async fn lifecycle_password_states_and_revocation()
 	let invalid = c.post(LOGIN, login("missing")).await;
 	assert_eq!(invalid.0, 401);
 	assert_eq!(c.post(LOGIN, login("a")).await, invalid);
+	for malformed in [
+		json!({"uid":"STGU@2501","password":PASSWORD}),
+		json!({"uid":"a","password":"12345"}),
+		json!({"uid":"","password":PASSWORD}),
+	]
+	{
+		assert_eq!(c.post(LOGIN, malformed).await, invalid);
+	}
 	c.db.0
 		.lock()
 		.unwrap()

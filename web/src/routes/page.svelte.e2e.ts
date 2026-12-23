@@ -11,11 +11,13 @@ test('renders the login entry page with the initial-password rule', async ({ pag
 	await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();
 });
 
-test('explains format mistakes before calling the backend', async ({ page }) => {
-	let called = false;
+test('treats malformed login input as a generic credential error', async ({ page }) => {
+	let calls = 0;
 	await page.route('**/api/v1/auth/login', async (route) => {
-		called = true;
-		await route.fulfill(jsonReply(session(profile())));
+		calls += 1;
+		await route.fulfill(
+			jsonReply(null, { status: 401, code: 'INVALID_CREDENTIALS', message: '账号或密码错误' })
+		);
 	});
 
 	await page.goto('/');
@@ -25,14 +27,14 @@ test('explains format mistakes before calling the backend', async ({ page }) => 
 	await username.fill('STGU@2501');
 	await password.fill('12345678');
 	await page.getByRole('button', { name: '登录', exact: true }).click();
-	await expect(page.getByRole('alert')).toContainText('初始密码应填在“密码”栏');
-	expect(called).toBe(false);
+	await expect(page.getByRole('alert')).toContainText('账号或密码错误');
+	expect(calls).toBe(1);
 
 	await username.fill('2501');
 	await password.fill('123');
 	await page.getByRole('button', { name: '登录', exact: true }).click();
-	await expect(page.getByRole('alert')).toContainText('密码长度需为 6–128 个字符');
-	expect(called).toBe(false);
+	await expect(page.getByRole('alert')).toContainText('账号或密码错误');
+	expect(calls).toBe(2);
 	await expect(page).toHaveURL('/');
 });
 
