@@ -4,14 +4,15 @@
 	let {
 		active
 	}: {
-		active: 'enroll' | 'evaluations' | 'contact';
+		active: 'dashboard' | 'enroll' | 'evaluations' | 'contact';
 	} = $props();
 
 	const links = [
 		{ key: 'dashboard', label: '工作台', href: '/dashboard' },
 		{ key: 'enroll', label: '选课与退课', href: '/student/enroll' },
 		{ key: 'evaluations', label: '课程评价', href: '/student/evaluations' },
-		{ key: 'contact', label: '联系方式', href: '/student/contact' }
+		{ key: 'contact', label: '联系方式', href: '/student/contact' },
+		{ key: 'status', label: '系统状态', href: '/status' }
 	] as const;
 </script>
 

@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { jsonReply, profile, session } from '../../lib/test/e2e-fixtures';
+import {
+	jsonReply,
+	mockStudentDashboard,
+	mockStudentSession,
+	profile,
+	session
+} from '../../lib/test/e2e-fixtures';
 
 test('redirects visitors without a session to the login page', async ({ page }) => {
 	await page.goto('/dashboard');
@@ -34,4 +40,29 @@ test('redirects an administrator away from the student workbench', async ({ page
 
 	await page.goto('/dashboard');
 	await expect(page).toHaveURL('/admin/people');
+});
+
+test('keeps the student sidebar when opening course selection', async ({ page }) => {
+	const student = profile({ must_change_password: false });
+
+	await mockStudentSession(page, student);
+	await mockStudentDashboard(page);
+	await page.route('**/api/v1/student/offerings/available', (route) =>
+		route.fulfill(jsonReply([]))
+	);
+
+	await page.goto('/dashboard');
+	const sidebar = page.getByRole('complementary', { name: '工作台侧边栏' });
+	const nav = sidebar.getByRole('navigation', { name: '工作台导航' });
+	await expect(sidebar).toBeVisible();
+
+	await nav.getByRole('link', { name: '选课与退课' }).click();
+
+	await expect(page).toHaveURL('/student/enroll');
+	await expect(page.getByRole('heading', { name: '选课与退课', level: 1 })).toBeVisible();
+	await expect(sidebar).toBeVisible();
+	await expect(nav.getByRole('link', { name: '选课与退课' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 });

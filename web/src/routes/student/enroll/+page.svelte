@@ -22,8 +22,7 @@
 	} from '../../../lib/api/student';
 	import { homePathFor } from '../../../lib/auth/roles';
 	import { clearSession, requireSession } from '../../../lib/auth/session';
-	import AppHeader from '../../../lib/components/AppHeader.svelte';
-	import StudentNav from '../../../lib/components/StudentNav.svelte';
+	import StudentShell from '../../../lib/components/StudentShell.svelte';
 	import { canDropCourse, formatDateTime } from '../../../lib/student/model';
 
 	let user = $state<Profile | null>(null);
@@ -221,231 +220,208 @@
 		</div>
 	</main>
 {:else if user}
-	<div class="min-h-screen bg-midnight text-foreground">
-		<div class="page-aura pointer-events-none fixed inset-0" aria-hidden="true"></div>
-		<div class="page-grid pointer-events-none fixed inset-0" aria-hidden="true"></div>
+	<StudentShell {user} active="enroll" title="选课与退课">
+		<header>
+			<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">
+				Student services
+			</p>
+			<div class="mt-2 flex flex-wrap items-end justify-between gap-3">
+				<h1 class="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+					选课与退课
+				</h1>
+				<p class="text-xs text-muted">当前学期：{currentTermLabel}</p>
+			</div>
+			<p class="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-[15px]">
+				查看当前可选的教学班并完成选课；本学期未出分且未评价的课程可以退选。选退课时间窗、容量和先修要求以教务设置为准。
+			</p>
+			{#if currentTerm}
+				<p class="mt-2 text-xs text-muted">
+					选退课时间：{formatDateTime(currentTerm.opens)} 至 {formatDateTime(currentTerm.closes)}
+				</p>
+			{/if}
+		</header>
 
-		<div class="relative z-10 min-h-screen">
-			<AppHeader {user} homeHref="/dashboard" />
+		{#if notice}
+			<div
+				role="status"
+				class="mt-5 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
+			>
+				{notice}
+			</div>
+		{/if}
+		{#if error}
+			<div
+				role="alert"
+				class="mt-5 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
+			>
+				{error}
+			</div>
+		{/if}
 
-			<main class="mx-auto w-full max-w-[1180px] px-5 py-7 sm:px-8 lg:py-10">
-				<StudentNav active="enroll" />
-
-				<header class="mt-6">
-					<p class="text-[11px] font-semibold tracking-[0.28em] text-accent uppercase">
-						Student services
+		<section
+			aria-labelledby="available-heading"
+			class="mt-6 rounded-3xl border border-line/70 bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 id="available-heading" class="text-base font-semibold text-foreground">可选教学班</h2>
+					<p class="mt-1 text-xs text-muted">
+						仅显示当前时间窗内、仍有余额且满足先修要求的教学班。
 					</p>
-					<div class="mt-2 flex flex-wrap items-end justify-between gap-3">
-						<h1 class="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-							选课与退课
-						</h1>
-						<p class="text-xs text-muted">当前学期：{currentTermLabel}</p>
-					</div>
-					<p class="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-[15px]">
-						查看当前可选的教学班并完成选课；本学期未出分且未评价的课程可以退选。选退课时间窗、容量和先修要求以教务设置为准。
-					</p>
-					{#if currentTerm}
-						<p class="mt-2 text-xs text-muted">
-							选退课时间：{formatDateTime(currentTerm.opens)} 至 {formatDateTime(
-								currentTerm.closes
-							)}
-						</p>
-					{/if}
-				</header>
-
-				{#if notice}
-					<div
-						role="status"
-						class="mt-5 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
-					>
-						{notice}
-					</div>
-				{/if}
-				{#if error}
-					<div
-						role="alert"
-						class="mt-5 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
-					>
-						{error}
-					</div>
-				{/if}
-
-				<section
-					aria-labelledby="available-heading"
-					class="mt-6 rounded-3xl border border-line/70 bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
+				</div>
+				<span
+					class="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-[11px] font-medium text-accent"
 				>
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<div>
-							<h2 id="available-heading" class="text-base font-semibold text-foreground">
-								可选教学班
-							</h2>
-							<p class="mt-1 text-xs text-muted">
-								仅显示当前时间窗内、仍有余额且满足先修要求的教学班。
-							</p>
-						</div>
-						<span
-							class="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-[11px] font-medium text-accent"
-						>
-							{available.length} 个
-						</span>
-					</div>
+					{available.length} 个
+				</span>
+			</div>
 
-					{#if available.length === 0}
-						<div
-							class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center"
+			{#if available.length === 0}
+				<div class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center">
+					<p class="text-sm text-muted">当前没有可选教学班。</p>
+					<p class="mt-1 text-xs text-muted/80">可能不在选退课时间窗内，或暂无可选名额。</p>
+				</div>
+			{:else}
+				<ul class="mt-4 space-y-3">
+					{#each available as offering (offering.oid)}
+						<li
+							class="rounded-2xl border border-line/60 bg-midnight/30 p-4 transition-colors hover:border-accent/25"
 						>
-							<p class="text-sm text-muted">当前没有可选教学班。</p>
-							<p class="mt-1 text-xs text-muted/80">可能不在选退课时间窗内，或暂无可选名额。</p>
-						</div>
-					{:else}
-						<ul class="mt-4 space-y-3">
-							{#each available as offering (offering.oid)}
-								<li
-									class="rounded-2xl border border-line/60 bg-midnight/30 p-4 transition-colors hover:border-accent/25"
-								>
-									<div class="flex flex-wrap items-start justify-between gap-4">
-										<div class="min-w-0 flex-1">
-											<div class="flex flex-wrap items-center gap-2">
-												<h3 class="text-sm font-semibold text-foreground">
-													{offering.title}
-												</h3>
-												<span
-													class="rounded-full border border-line/70 px-2 py-0.5 font-mono text-[10px] text-muted"
-												>
-													{offering.code}
-												</span>
-												<span class="text-[11px] text-muted">
-													{offering.section_no} 班 · {offering.teacher_name}
-												</span>
-											</div>
-											<div
-												class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted"
-											>
-												<span>{offering.credits.toFixed(1)} 学分</span>
-												<span>已选 {offering.taken} / 容量 {offering.capacity}</span>
-												<span>余量 {offering.free_seats}</span>
-											</div>
-											<div class="mt-3 flex items-center gap-3">
-												<div
-													class="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-midnight/70"
-													aria-hidden="true"
-												>
-													<div
-														class="h-full rounded-full bg-accent/70"
-														style:width={`${Math.min(100, Math.max(0, offering.fill_pct))}%`}
-													></div>
-												</div>
-												<span class="text-[10px] text-muted">
-													已占 {offering.fill_pct.toFixed(0)}%
-												</span>
-											</div>
-										</div>
-										<button
-											type="button"
-											onclick={() => void handleEnroll(offering)}
-											disabled={busy || offering.free_seats <= 0}
-											aria-label={`选课：${offering.title}（${offering.section_no} 班）`}
-											class="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-foreground transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+							<div class="flex flex-wrap items-start justify-between gap-4">
+								<div class="min-w-0 flex-1">
+									<div class="flex flex-wrap items-center gap-2">
+										<h3 class="text-sm font-semibold text-foreground">
+											{offering.title}
+										</h3>
+										<span
+											class="rounded-full border border-line/70 px-2 py-0.5 font-mono text-[10px] text-muted"
 										>
-											{enrollingOid === offering.oid
-												? '选课中…'
-												: offering.free_seats <= 0
-													? '已满'
-													: '选课'}
-										</button>
-									</div>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
-
-				<section
-					aria-labelledby="current-heading"
-					class="mt-6 rounded-3xl border border-line/70 bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
-				>
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<div>
-							<h2 id="current-heading" class="text-base font-semibold text-foreground">
-								本学期已选课程
-							</h2>
-							<p class="mt-1 text-xs text-muted">
-								只有未出分且未评价的课程可以退选；已有成绩或评价的课程需保留。
-							</p>
-						</div>
-						<span
-							class="rounded-full border border-line/70 bg-midnight/40 px-3 py-1 text-[11px] font-medium text-muted"
-						>
-							{currentCourses.length} 门
-						</span>
-					</div>
-
-					{#if currentCourses.length === 0}
-						<div
-							class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center"
-						>
-							<p class="text-sm text-muted">
-								{currentTerm ? '当前学期暂无已选课程。' : '当前没有进行中的学期。'}
-							</p>
-						</div>
-					{:else}
-						<ul class="mt-4 divide-y divide-line/60">
-							{#each currentCourses as course (course.oid)}
-								<li
-									class="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
-								>
-									<div class="min-w-0 flex-1">
-										<div class="flex flex-wrap items-center gap-2">
-											<h3 class="text-sm font-semibold text-foreground">{course.title}</h3>
-											<span
-												class="rounded-full border border-line/70 px-2 py-0.5 font-mono text-[10px] text-muted"
-											>
-												{course.code}
-											</span>
-										</div>
-										<p class="mt-1.5 text-xs text-muted">
-											{course.teacher_name} · {course.credits.toFixed(1)} 学分
-										</p>
-										<div class="mt-2 flex flex-wrap items-center gap-2">
-											<span
-												class="rounded-full border px-2 py-0.5 text-[10px] {course.score !== null
-													? 'border-success/30 bg-success/10 text-success'
-													: 'border-line/70 bg-midnight/40 text-muted'}"
-											>
-												{course.score !== null ? `已出分 ${course.score}` : '待出分'}
-											</span>
-											<span
-												class="rounded-full border px-2 py-0.5 text-[10px] {course.stars !== null
-													? 'border-accent/30 bg-accent/10 text-accent'
-													: 'border-line/70 bg-midnight/40 text-muted'}"
-											>
-												{course.stars !== null ? `已评价 ${course.stars} 星` : '未评价'}
-											</span>
-										</div>
-									</div>
-									{#if canDropCourse(course)}
-										<button
-											type="button"
-											onclick={() => void handleDrop(course)}
-											disabled={busy}
-											aria-label={`退课：${course.title}`}
-											class="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-danger/40 bg-danger/10 px-4 text-xs font-medium text-danger transition-colors hover:border-danger/60 hover:bg-danger/15 focus-visible:ring-2 focus-visible:ring-danger/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-										>
-											{droppingOid === course.oid ? '退课中…' : '退课'}
-										</button>
-									{:else}
-										<span class="shrink-0 text-[11px] text-muted">
-											{dropBlockedReason(course)}
+											{offering.code}
 										</span>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
-			</main>
-		</div>
-	</div>
+										<span class="text-[11px] text-muted">
+											{offering.section_no} 班 · {offering.teacher_name}
+										</span>
+									</div>
+									<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+										<span>{offering.credits.toFixed(1)} 学分</span>
+										<span>已选 {offering.taken} / 容量 {offering.capacity}</span>
+										<span>余量 {offering.free_seats}</span>
+									</div>
+									<div class="mt-3 flex items-center gap-3">
+										<div
+											class="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-midnight/70"
+											aria-hidden="true"
+										>
+											<div
+												class="h-full rounded-full bg-accent/70"
+												style:width={`${Math.min(100, Math.max(0, offering.fill_pct))}%`}
+											></div>
+										</div>
+										<span class="text-[10px] text-muted">
+											已占 {offering.fill_pct.toFixed(0)}%
+										</span>
+									</div>
+								</div>
+								<button
+									type="button"
+									onclick={() => void handleEnroll(offering)}
+									disabled={busy || offering.free_seats <= 0}
+									aria-label={`选课：${offering.title}（${offering.section_no} 班）`}
+									class="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-foreground transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									{enrollingOid === offering.oid
+										? '选课中…'
+										: offering.free_seats <= 0
+											? '已满'
+											: '选课'}
+								</button>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+
+		<section
+			aria-labelledby="current-heading"
+			class="mt-6 rounded-3xl border border-line/70 bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 id="current-heading" class="text-base font-semibold text-foreground">
+						本学期已选课程
+					</h2>
+					<p class="mt-1 text-xs text-muted">
+						只有未出分且未评价的课程可以退选；已有成绩或评价的课程需保留。
+					</p>
+				</div>
+				<span
+					class="rounded-full border border-line/70 bg-midnight/40 px-3 py-1 text-[11px] font-medium text-muted"
+				>
+					{currentCourses.length} 门
+				</span>
+			</div>
+
+			{#if currentCourses.length === 0}
+				<div class="mt-4 rounded-2xl border border-dashed border-line/70 px-5 py-10 text-center">
+					<p class="text-sm text-muted">
+						{currentTerm ? '当前学期暂无已选课程。' : '当前没有进行中的学期。'}
+					</p>
+				</div>
+			{:else}
+				<ul class="mt-4 divide-y divide-line/60">
+					{#each currentCourses as course (course.oid)}
+						<li class="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+							<div class="min-w-0 flex-1">
+								<div class="flex flex-wrap items-center gap-2">
+									<h3 class="text-sm font-semibold text-foreground">{course.title}</h3>
+									<span
+										class="rounded-full border border-line/70 px-2 py-0.5 font-mono text-[10px] text-muted"
+									>
+										{course.code}
+									</span>
+								</div>
+								<p class="mt-1.5 text-xs text-muted">
+									{course.teacher_name} · {course.credits.toFixed(1)} 学分
+								</p>
+								<div class="mt-2 flex flex-wrap items-center gap-2">
+									<span
+										class="rounded-full border px-2 py-0.5 text-[10px] {course.score !== null
+											? 'border-success/30 bg-success/10 text-success'
+											: 'border-line/70 bg-midnight/40 text-muted'}"
+									>
+										{course.score !== null ? `已出分 ${course.score}` : '待出分'}
+									</span>
+									<span
+										class="rounded-full border px-2 py-0.5 text-[10px] {course.stars !== null
+											? 'border-accent/30 bg-accent/10 text-accent'
+											: 'border-line/70 bg-midnight/40 text-muted'}"
+									>
+										{course.stars !== null ? `已评价 ${course.stars} 星` : '未评价'}
+									</span>
+								</div>
+							</div>
+							{#if canDropCourse(course)}
+								<button
+									type="button"
+									onclick={() => void handleDrop(course)}
+									disabled={busy}
+									aria-label={`退课：${course.title}`}
+									class="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-danger/40 bg-danger/10 px-4 text-xs font-medium text-danger transition-colors hover:border-danger/60 hover:bg-danger/15 focus-visible:ring-2 focus-visible:ring-danger/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									{droppingOid === course.oid ? '退课中…' : '退课'}
+								</button>
+							{:else}
+								<span class="shrink-0 text-[11px] text-muted">
+									{dropBlockedReason(course)}
+								</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	</StudentShell>
 {:else}
 	<main class="flex min-h-screen items-center justify-center bg-midnight p-6 text-muted">
 		<p role="status" class="flex items-center gap-3 text-sm">
