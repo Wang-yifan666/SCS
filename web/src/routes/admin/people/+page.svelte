@@ -361,8 +361,8 @@
 									class="h-11 w-full rounded-xl border border-line bg-midnight px-3.5 text-sm text-foreground transition-colors placeholder:text-muted/50 focus:border-accent/70 focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
 								/>
 								<p class="mt-1.5 text-[11px] leading-5 text-muted">
-									1–20 位字母、数字、下划线或短横线；新账号初始密码为
-									<code class="font-mono text-foreground">STGU@账号</code>。
+									1–20 位字母、数字、下划线或短横线；<br />
+									新账号初始密码为 <code class="font-mono text-foreground">STGU@账号</code>。
 								</p>
 							</div>
 
