@@ -7,7 +7,7 @@ use crate::auth::AuthUser;
 use crate::error::AppError;
 use crate::response::ApiResponse;
 use crate::state::AppState;
-use crate::student::{available, contact, enrollments, evaluations, schedule};
+use crate::student::{available, contact, enrollments, evaluations, overview, schedule};
 
 type Reply<T> = Json<ApiResponse<T>>;
 
@@ -23,6 +23,16 @@ pub(crate) async fn list_available(
 {
 	Ok(Json(ApiResponse::success(
 		available::list(&state.db, &user).await?,
+	)))
+}
+
+pub(crate) async fn get_overview(
+	State(state): State<AppState>,
+	Extension(user): Extension<AuthUser>,
+) -> Result<Reply<overview::Overview>, AppError>
+{
+	Ok(Json(ApiResponse::success(
+		overview::get(&state.db, &user).await?,
 	)))
 }
 

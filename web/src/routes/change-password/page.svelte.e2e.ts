@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { SESSION_KEY } from '../../lib/auth/session';
-import { jsonReply, profile } from '../../lib/test/e2e-fixtures';
+import { jsonReply, mockStudentDashboard, profile } from '../../lib/test/e2e-fixtures';
 
 test('voluntary password change still asks for and sends the current password', async ({
 	page
@@ -22,6 +22,7 @@ test('voluntary password change still asks for and sends the current password', 
 		changeBody = route.request().postDataJSON();
 		await route.fulfill(jsonReply(student));
 	});
+	await mockStudentDashboard(page);
 
 	await page.goto('/change-password');
 	await expect(page.getByRole('heading', { name: '修改密码', level: 1 })).toBeVisible();

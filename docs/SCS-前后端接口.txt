@@ -53,6 +53,7 @@ GET/POST   /admin/prereqs
 DELETE     /admin/prereqs/{code}/{required_code}
 
 学生（已实现，详见 Phase5-student.md）
+GET    /student/overview
 GET    /student/offerings/available
 GET    /student/enrollments
 POST   /student/enrollments

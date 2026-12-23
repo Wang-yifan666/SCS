@@ -136,6 +136,7 @@ pub(crate) fn router(state: AppState) -> Router
 			"/student/enrollments",
 			get(student_handlers::list_enrollments).post(student_handlers::enroll),
 		)
+		.route("/student/overview", get(student_handlers::get_overview))
 		.route(
 			"/student/enrollments/{oid}",
 			delete(student_handlers::drop_course),

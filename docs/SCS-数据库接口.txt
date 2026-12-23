@@ -11,7 +11,7 @@ SCS 数据库接口
   utf8mb4_0900_as_cs。
 - 后端：Rust + Axum + SQLx，使用一个应用数据库账号连接。
 - Web 登录认证在 Rust 应用层完成；后端调用本文件列出的视图和存储过程。
-- 数据库包含 14 张业务表、1 张身份辅助表 app_session、24 个视图、13 个存储
+- 数据库包含 14 张业务表、1 张身份辅助表 app_session、25 个视图、13 个存储
   过程和 9 个触发器。
 - 数据库角色为 final_stu、final_tea、final_adv、final_adm。每条受保护请求在
   同一条连接上按账号 kind 激活一个 final_* 角色，再调用 sp_set_actor(uid)；
@@ -111,7 +111,7 @@ app_session：conn_id, uid, expires_at
   主码：conn_id；MEMORY 引擎，记录当前数据库连接与当前用户的对应关系。
   uid 对应 account.uid（MEMORY 引擎不声明外键）；身份绑定有效期为 15 分钟。
 
-视图（24 个）
+视图（25 个）
 -------------
 
 v_me            获取当前连接绑定的用户身份和联系方式
@@ -138,6 +138,7 @@ v_focus         不及格课程达到两门的重点学生
 v_top5          各班级不及格人数最多的前五门课程
 v_ranked        已全部出分学生的班级排名
 v_scholar       没有不及格课程的奖学金候选学生
+v_my_overview   当前学生本人的专业、行政班、辅导员和当前学期
 
 视图通过 v_me 获取当前连接身份。需要身份的视图在未绑定或绑定过期时返回空
 结果。

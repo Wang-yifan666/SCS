@@ -8,7 +8,7 @@ SCS（Student Course System，学生课程系统）的 Web 客户端，使用 Sv
 
 - `/`：真实账号登录入口，初始密码规则为 `STGU@<uid>`，例如 `A01 / STGU@A01`、`2501 / STGU@2501`
 - `/change-password`：首次登录强制改密页；已登录用户也可以主动修改密码
-- `/dashboard`：学生工作台。账号身份与登录状态来自真实后端，业务数据仍是演示数据
+- `/dashboard`：学生工作台。学籍信息、当前学期、课程成绩、课表和待办均来自真实后端（当前学期无数据时显示空状态）
 - `/admin/people`：管理员人员管理页，支持列表/搜索、新建人员、审核通过/驳回、重置初始密码、停用；新建学生时行政班从后端返回的现有行政班列表中选择。宽屏下页面整体固定，只有人员列表区域独立滚动（表头固定），新建表单保持可见
 - `/workspace`：教师/辅导员占位工作台，用于验证真实登录、强制改密与角色跳转，业务页面尚未接入
 - `/status`：后端健康检查与系统状态页
@@ -20,7 +20,7 @@ SCS（Student Course System，学生课程系统）的 Web 客户端，使用 Sv
 - 修改密码调用 `POST /api/v1/auth/change-password`；首次登录/管理员重置后的强制改密页只需填写新密码和确认，不再要求当前密码；完成首次改密后的主动改密仍需当前密码。成功后原令牌继续有效，并按角色跳转：学生 → `/dashboard`，管理员 → `/admin/people`，教师/辅导员 → `/workspace`。
 - 管理员人员管理调用 `/admin/people`、`/admin/registrations/{uid}/approve|reject` 和 `/admin/people/{uid}/reset-password`。新建账号的初始密码统一为 `STGU@uid`，由后端写入，前端不传密码。
 - API 封装位于 `src/lib/api/`，角色/状态映射在 `src/lib/auth/roles.ts`。业务请求统一解包 `{ code, message, data }`，业务错误以 `ApiError` 抛出。
-- `/dashboard` 的课程、成绩、课表和待办仍是 mock 数据，页面顶部保留“演示数据”标记。教师、辅导员和管理员的其他业务页面尚未接入真实数据。
+- `/dashboard` 调用 `/student/overview`、`/student/enrollments`、`/student/schedule`，以概览返回的当前学期 `tid` 过滤本学期的课程、成绩和排课；待办事项由“未出分课程”和“未评价课程”实时推导。页面已移除演示数据标记和 mock 数据文件。教师、辅导员和管理员的其他业务页面尚未接入真实数据。
 
 联调前先启动后端（`backend` 目录 `cargo run`），并确保测试库已经执行 `init-accounts`。然后：
 

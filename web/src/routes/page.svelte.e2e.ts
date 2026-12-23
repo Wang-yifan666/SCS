@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { jsonReply, profile, session } from '../lib/test/e2e-fixtures';
+import { jsonReply, mockStudentDashboard, profile, session } from '../lib/test/e2e-fixtures';
 
 test('renders the login entry page with the initial-password rule', async ({ page }) => {
 	await page.goto('/');
@@ -65,6 +65,7 @@ test('logs in a student through the API and redirects to the workbench', async (
 		await route.fulfill(jsonReply(session(profile())));
 	});
 	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(profile())));
+	await mockStudentDashboard(page);
 
 	await page.goto('/');
 	const username = page.getByLabel('用户名', { exact: true });
@@ -79,7 +80,11 @@ test('logs in a student through the API and redirects to the workbench', async (
 
 	await expect(page).toHaveURL('/dashboard');
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('欢迎回来');
-	await expect(page.getByText('演示数据', { exact: true })).toBeVisible();
+	await expect(page.getByText('数据库原理').first()).toBeVisible();
+	await expect(page.getByText('数据结构').first()).toBeVisible();
+	await expect(page.getByText('白露')).toBeVisible();
+	await expect(page.getByText('评价《数据结构》')).toBeVisible();
+	await expect(page.getByText('演示数据', { exact: true })).toHaveCount(0);
 	await expect(
 		page.getByRole('banner').getByRole('button', { name: '退出登录', exact: true })
 	).toBeVisible();
@@ -103,6 +108,7 @@ test('forces an initial-password change before entering the workbench', async ({
 		mustChange = false;
 		await route.fulfill(jsonReply(profile({ must_change_password: false })));
 	});
+	await mockStudentDashboard(page);
 
 	await page.goto('/');
 	await page.getByLabel('用户名', { exact: true }).fill('2501');
