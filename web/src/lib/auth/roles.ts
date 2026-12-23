@@ -1,6 +1,7 @@
 import type { AccountState, Role } from '../api/auth';
 
-export type HomePath = '/dashboard' | '/admin/people' | '/workspace';
+// SvelteKit 3 的 resolve() 把以 / 开头的参数当作路由 ID；学生端页面位于 (student) 路由组。
+export type HomePath = '/(student)/dashboard' | '/admin/people' | '/workspace';
 
 export const ROLE_LABELS: Record<Role, string> = {
 	STU: '学生',
@@ -38,7 +39,7 @@ export function homePathFor(kind: Role): HomePath {
 		case 'ADV':
 			return '/workspace';
 		default:
-			return '/dashboard';
+			return '/(student)/dashboard';
 	}
 }
 

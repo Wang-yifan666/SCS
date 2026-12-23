@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { EMAIL_ERROR, PHONE_ERROR } from '../../../lib/student/model';
-import { jsonReply, mockStudentSession, profile } from '../../../lib/test/e2e-fixtures';
+import { EMAIL_ERROR, PHONE_ERROR } from '../../../../lib/student/model';
+import { jsonReply, mockStudentSession, profile } from '../../../../lib/test/e2e-fixtures';
 
 test('validates, saves, syncs, and clears contact fields', async ({ page }) => {
 	const student = profile({

@@ -32,19 +32,19 @@
 		{
 			key: 'enroll',
 			label: '选课与退课',
-			href: '/student/enroll',
+			href: '/(student)/student/enroll',
 			icon: 'book'
 		},
 		{
 			key: 'evaluations',
 			label: '课程评价',
-			href: '/student/evaluations',
+			href: '/(student)/student/evaluations',
 			icon: 'award'
 		},
 		{
 			key: 'contact',
 			label: '联系方式',
-			href: '/student/contact',
+			href: '/(student)/student/contact',
 			icon: 'user'
 		}
 	] as const;
@@ -73,14 +73,14 @@
 			aria-label="工作台侧边栏"
 			class="hidden w-[272px] shrink-0 flex-col border-r border-line/70 bg-surface px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto"
 		>
-			<BrandMark href="/dashboard" />
+			<BrandMark href="/(student)/dashboard" />
 
 			<nav class="mt-8 flex flex-1 flex-col gap-1" aria-label="工作台导航">
 				<p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.2em] text-muted/70 uppercase">
 					学生服务
 				</p>
 				<a
-					href={resolve('/dashboard')}
+					href={resolve('/(student)/dashboard')}
 					aria-current={active === 'dashboard' ? 'page' : undefined}
 					class={navLinkClass(active === 'dashboard')}
 				>
@@ -95,7 +95,7 @@
 					>
 						{#each sections as link (link.label)}
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-							<a href={`${resolve('/dashboard')}#${link.anchor}`} class={subNavLinkClass}>
+							<a href={`${resolve('/(student)/dashboard')}#${link.anchor}`} class={subNavLinkClass}>
 								{link.label}
 							</a>
 						{/each}
@@ -125,7 +125,7 @@
 				<div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
 					<div class="flex min-w-0 items-center gap-3">
 						<div class="lg:hidden">
-							<BrandMark href="/dashboard" />
+							<BrandMark href="/(student)/dashboard" />
 						</div>
 						<div class="hidden items-center gap-2 text-sm lg:flex">
 							<span class="text-muted">SCS</span>
