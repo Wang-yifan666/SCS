@@ -36,7 +36,9 @@ Desktop.ini
 
 # Logs
 *.log
+deploy/logs/
 
 # Database backups
 database/backup/
 database/backups/
+backups/

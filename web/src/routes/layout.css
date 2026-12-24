@@ -1,1 +1,118 @@
 @import 'tailwindcss';
+
+@theme {
+	--color-midnight: #1a0b1f;
+	--color-surface: #28132f;
+	--color-primary: #71246b;
+	--color-accent: #d8a6e8;
+	--color-foreground: #f4eaf6;
+	--color-muted: #b9a4c4;
+	--color-line: #4b2c54;
+	--color-success: #35c99a;
+	--color-danger: #f28b82;
+	--color-cursor: #ffffff;
+}
+
+:root {
+	color-scheme: dark;
+	--shadow-panel: 0 28px 80px -36px rgb(10 3 13 / 0.92);
+}
+
+html {
+	background-color: var(--color-midnight);
+}
+
+body {
+	min-height: 100vh;
+	margin: 0;
+	background-color: var(--color-midnight);
+	color: var(--color-foreground);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+	background-color: var(--color-primary);
+	color: var(--color-foreground);
+}
+
+/* 全局细窄滚动条：与人员列表内部滚动条保持一致的半透明样式。 */
+*::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+*::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: 999px;
+	background-color: rgba(216, 166, 232, 0.28);
+	background-clip: content-box;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+	background-color: rgba(216, 166, 232, 0.55);
+	background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+/* Firefox 不支持 ::-webkit-scrollbar，使用标准滚动条属性。 */
+@supports not selector(::-webkit-scrollbar) {
+	html,
+	body,
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: rgba(216, 166, 232, 0.32) transparent;
+	}
+}
+
+.page-grid {
+	background-image:
+		linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+	background-size: 56px 56px;
+	-webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 12%, transparent 78%);
+	mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, black 12%, transparent 78%);
+	opacity: 0.38;
+}
+
+.page-aura {
+	background-image:
+		radial-gradient(
+			ellipse 55% 50% at 12% 18%,
+			color-mix(in srgb, var(--color-primary) 30%, transparent) 0%,
+			transparent 72%
+		),
+		radial-gradient(
+			ellipse 50% 45% at 88% 82%,
+			color-mix(in srgb, var(--color-accent) 12%, transparent) 0%,
+			transparent 74%
+		);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+	-webkit-text-fill-color: var(--color-foreground);
+	caret-color: var(--color-foreground);
+	box-shadow: 0 0 0 1000px var(--color-midnight) inset;
+	transition: background-color 9999s ease-out;
+}
+
+/* 登录框和改密页已有自定义“显示密码”按钮，隐藏 Edge 原生眼睛，避免出现两个图标。 */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+	display: none;
+}

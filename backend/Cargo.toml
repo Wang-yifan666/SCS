@@ -2,9 +2,28 @@
 name = "scs-backend"
 version = "0.1.0"
 edition = "2024"
+default-run = "scs-backend"
 
 [dependencies]
+argon2 = "0.5.3"
+async-trait = "0.1"
+jsonwebtoken = { version = "9.3", default-features = false }
+rand_core = { version = "0.6", features = ["getrandom"] }
+rpassword = "7"
 axum = "0.8.9"
+dotenvy = "0.15.7"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "mysql", "tls-rustls"] }
 tokio = { version = "1.55.0", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

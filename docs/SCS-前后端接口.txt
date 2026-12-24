@@ -4,94 +4,102 @@ SCS 最小接口
 前缀：/api/v1
 
 认证
-POST   /auth/register
 POST   /auth/login
+POST   /auth/change-password
 GET    /users/me
-PATCH  /users/me
+POST   /auth/register（遗留兼容入口）
+GET    /admin/registrations
+POST   /admin/registrations/{uid}/approve
+POST   /admin/registrations/{uid}/reject
+以上认证、初始密码、强制改密与审核接口详见 Phase2-auth.md。
 
-管理员
-/majors  /classes  /students  /teachers  /counselors  /courses  /semesters  /classrooms  /sections（增删改查）
-GET    /users
-PATCH  /users/{id}/status
-PATCH  /users/{id}/role
-GET    /grade-changes
+当前账号流程：
+- 管理员通过 sp_person 预建人员（学生同时建学籍和行政班）；默认初始密码为 STGU@<uid>。
+- 管理员审核通过后，用户用初始密码登录；登录响应带 must_change_password=true。
+- 登录失败统一返回 401 INVALID_CREDENTIALS“账号或密码错误”，不区分输入格式、用户不存在或密码错误。
+- 改密前只允许 GET /users/me 和 POST /auth/change-password，其他接口返回 403 PASSWORD_CHANGE_REQUIRED。
+- 首次登录/重置后的强制改密只提交 {"new_password"}，不需要当前密码；改密后主动修改密码需提交 {"old_password","new_password"}。
+- 改密成功后原令牌可继续访问业务接口。
+- 样例账号的初始密码由部署命令 init-accounts 写入；旧 POST /auth/register 只处理无初始密码的历史 PENDING 账号。
+- 审核池只返回已经设置密码的 PENDING 账号；审核通过 sp_audit 完成。
 
-学生
-GET    /sections
-POST   /enrollments
-DELETE /enrollments/{id}
-GET    /enrollments/me
-POST   /evaluations
+管理员（已实现，详见 Phase3-admin.md）
+GET    /admin/people
+POST   /admin/people
+PATCH  /admin/people/{uid}
+POST   /admin/people/{uid}/disable
+POST   /admin/people/{uid}/reset-password
+GET    /admin/rights
+PUT    /admin/rights/{admin_id}/{resource_type}
+GET    /admin/courses
+POST   /admin/courses
+PATCH  /admin/courses/{code}
+DELETE /admin/courses/{code}
 
-教师
-GET    /sections
-GET    /sections/{id}/students
-POST   /grades
-PATCH  /grades/{id}
-GET    /grades/{id}/history
-GET    /analytics/sections/{id}
+管理员基础档案与排课（已实现，详见 Phase4-scheduling.md）
+GET/POST   /admin/majors
+PATCH/DELETE /admin/majors/{mid}
+GET/POST   /admin/cohorts
+PATCH/DELETE /admin/cohorts/{cid}
+GET/POST   /admin/terms
+PATCH/DELETE /admin/terms/{tid}
+GET/POST   /admin/rooms
+PATCH/DELETE /admin/rooms/{rid}
+GET/POST   /admin/offerings
+PATCH/DELETE /admin/offerings/{oid}
+GET/POST   /admin/offerings/{oid}/slots
+DELETE     /admin/offerings/{oid}/slots/{lesson_day}/{period_no}
+GET/POST   /admin/prereqs
+DELETE     /admin/prereqs/{code}/{required_code}
 
-辅导员
+学生（已实现，详见 Phase5-student.md）
+GET    /student/overview
+GET    /student/offerings/available
+GET    /student/enrollments
+POST   /student/enrollments
+DELETE /student/enrollments/{oid}
+GET    /student/schedule
+POST   /student/evaluations
+PATCH  /student/contact
+
+教师（已实现，详见 Phase6-teacher.md）
+GET    /teacher/offerings
+GET    /teacher/offerings/{oid}/roster
+GET    /teacher/offerings/{oid}/stats
+GET    /teacher/offerings/{oid}/ratings
+PATCH  /teacher/offerings/{oid}/grades/{sid}
+
+说明：GET /teacher/offerings 返回的每个教学班含 is_current（当前学期标记）；教师工作台默认只展示当前学期教学班，可通过学期下拉列表切换查看其他学期。
+
+辅导员（已实现，详见 Phase7-counselor.md）
+GET    /counselor/current-term
 GET    /counselor/classes
-GET    /counselor/classes/{id}/students
-GET    /counselor/students/{id}/grades
-GET    /analytics/classes/{id}
+GET    /counselor/classes/{cid}/students
+GET    /counselor/students/{sid}/grades
+GET    /counselor/classes/{cid}/stats
+GET    /counselor/classes/{cid}/term-stats
+GET    /counselor/classes/{cid}/warnings
+GET    /counselor/classes/{cid}/focus
+GET    /counselor/classes/{cid}/top-courses
+GET    /counselor/classes/{cid}/ranking
+GET    /counselor/classes/{cid}/scholars
 
-报表
-GET    /reports/{type}
-type：student-enrollments、teacher-sections、course-saturation、teacher-workload、classroom-usage、class-summary、academic-warning、scholarship
+管理员报表与改分日志（已实现，详见 Phase8-admin-reports.md）
+GET    /admin/grade-changes
+GET    /admin/reports/choices
+GET    /admin/reports/saturation
+GET    /admin/reports/teacher-workload
+GET    /admin/reports/room-usage
+GET    /admin/reports/ratings
 
+说明：改分日志返回的每条记录含 tid；管理员报表中心默认展示当前学期，可通过学期
+下拉列表切换，所有标签页和 CSV 导出均按所选学期筛选。
 
-接口文档示例
-------------
+说明
+----
+认证、管理员接口、基础档案与排课、学生接口、教师接口、辅导员接口和管理员报表
+的请求字段、响应和错误码，以对应的 Phase2 至 Phase8 文档为准。
 
-清单中的这一行：
-POST /enrollments
-
-完整接口说明如下。
-
-接口名称：学生选课
-请求方法：POST
-完整路径：/api/v1/enrollments
-调用角色：学生
-
-请求体：
-{
-  "section_id": 12
-}
-
-成功响应（HTTP 201）：
-{
-  "code": "OK",
-  "message": "Success",
-  "data": {
-    "enrollment_id": 1001,
-    "section_id": 12,
-    "course_name": "数据库系统",
-    "teacher_name": "陈老师",
-    "semester": "2025-2026-1",
-    "capacity": 60,
-    "enrolled_count": 60
-  }
-}
-
-失败响应示例（HTTP 409，教学班已满）：
-{
-  "code": "COURSE_CAPACITY_FULL",
-  "message": "该教学班人数已满",
-  "data": null
-}
-
-其他可能的错误：
-409 ENROLLMENT_DUPLICATE    已经选过这门课
-409 PREREQUISITE_NOT_MET    没有满足先修课程条件
-404 SECTION_NOT_FOUND       教学班不存在
-401 UNAUTHORIZED            没有登录或登录已过期
-403 FORBIDDEN               不是学生，不能选课
-
-接口执行逻辑：
-1. 确认当前用户是学生。
-2. 查询教学班，检查是否存在及是否还有容量。
-3. 检查该学生是否满足课程先修条件。
-4. 检查是否已经选过该教学班。
-5. 写入选课记录并返回结果。
+数据库安装脚本 `database/05_roles.sql` 已包含 final_adv 对 v_ranked、v_advisees 的
+SELECT 授权，辅导员排名和完整班级名单接口可以直接使用。已经安装过的数据库需要按
+`database/README.md` 执行 `database/11_advisees_view.sql` 补齐 v_advisees。
