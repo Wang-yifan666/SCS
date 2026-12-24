@@ -74,7 +74,7 @@ async fn hash_raw(password: String) -> Result<String>
 	.await
 }
 
-// 验证密码 + 防止时序攻击
+// 验证密码
 pub(super) async fn verify(password: String, stored: Option<String>) -> Result<()>
 {
 	blocking(move || {

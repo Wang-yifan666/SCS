@@ -5,7 +5,6 @@ use sqlx::MySqlPool;
 use crate::auth::{AuthService, mysql::MySqlAccounts};
 use crate::config::Config;
 
-/// Shared application state cloned into every request handler.
 #[derive(Clone)] // 把一份克隆注入 router
 pub struct AppState
 {

@@ -19,9 +19,7 @@ pub struct Config
 
 impl Config
 {
-	/// Load `.env` (searching the current directory and its parents) and then
-	/// read the process environment. Existing environment variables take
-	/// precedence over values in `.env`.
+	// 递归加载 .env ，然后读取进程环境变量。已存在的环境变量优先于 .env 中的值。
 	pub fn load() -> Result<Self, ConfigError>
 	{
 		match dotenvy::dotenv()
