@@ -116,7 +116,7 @@ export function studentOverview(overrides: Partial<StudentOverview> = {}): Stude
 		cohort: 'C1',
 		cohort_name: '计算机一班',
 		advisor: 'F01',
-		advisor_name: '白露',
+		advisor_name: '薛凯',
 		current_term: currentTerm(),
 		...overrides
 	};

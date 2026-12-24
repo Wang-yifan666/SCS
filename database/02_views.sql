@@ -1,9 +1,9 @@
 SET NAMES utf8mb4;
 USE study_final;
 
--- 02_views.sql — 25 个视图
+-- 02_views.sql — 27 个视图
 
--- 二、视图（25 个）
+-- 二、视图（27 个）
 -- --------------------------------------------
 
 -- 01  当前用户  v_me
@@ -70,10 +70,18 @@ LEFT JOIN evaluation v ON v.sid = e.sid AND v.oid = e.oid
 WHERE m.kind = 'STU';
 
 -- 06  教师的教学班  v_teacher_courses
+-- is_current 按与 v_my_overview 相同的规则标记当前学期，供教师工作台默认筛选。
 CREATE VIEW v_teacher_courses AS
-SELECT l.*
+SELECT l.*, (ct.tid IS NOT NULL) AS is_current
 FROM v_load l
 JOIN v_me m ON m.uid = l.teacher
+LEFT JOIN (
+    SELECT tid
+    FROM term
+    WHERE NOW() BETWEEN starts AND ends
+    ORDER BY starts DESC
+    LIMIT 1
+) ct ON ct.tid = l.tid
 WHERE m.kind = 'TEA';
 
 -- 07  选课名单  v_roster
@@ -177,33 +185,44 @@ JOIN offering f ON f.oid = e.oid
 JOIN course c ON c.code = f.code
 WHERE m.kind = 'ADV';
 
--- 18  班级成绩统计  v_class_stats
+-- 18  辅导员所带班级的全部在籍学生  v_advisees
+-- 在籍以 student 学籍记录为准（不按 account.state 过滤）；LEFT JOIN 使空班级也返回一行，
+-- 此时 sid、full_name 为 NULL，供班级列表显示 0 人，并让空班级接口仍可访问。
+CREATE VIEW v_advisees AS
+SELECT h.cid, h.cname, s.sid, a.full_name
+FROM v_me m
+JOIN cohort h ON h.advisor = m.uid
+LEFT JOIN student s ON s.cid = h.cid
+LEFT JOIN account a ON a.uid = s.sid
+WHERE m.kind = 'ADV';
+
+-- 19  班级成绩统计  v_class_stats
 CREATE VIEW v_class_stats AS
 SELECT cid, tid, COUNT(score) AS graded, ROUND(AVG(score), 2) AS mean_score,
   ROUND(100*AVG(score >= 60), 2) AS pass_pct
 FROM v_tracking
 GROUP BY cid, tid;
 
--- 19  学生学期成绩  v_term_stats
+-- 20  学生学期成绩  v_term_stats
 CREATE VIEW v_term_stats AS
 SELECT cid, tid, sid, full_name, COUNT(*) AS selected_n, COUNT(score) AS graded,
   ROUND(AVG(score), 2) AS mean_score, COUNT(DISTINCT CASE WHEN score < 60 THEN code END) AS fail_n
 FROM v_tracking
 GROUP BY cid, tid, sid, full_name;
 
--- 20  学业预警  v_warning
+-- 21  学业预警  v_warning
 CREATE VIEW v_warning AS
 SELECT *
 FROM v_term_stats
 WHERE fail_n > 0;
 
--- 21  两门及以上不及格  v_focus
+-- 22  两门及以上不及格  v_focus
 CREATE VIEW v_focus AS
 SELECT *
 FROM v_warning
 WHERE fail_n >= 2;
 
--- 22  不及格人数前五的课程  v_top5
+-- 23  不及格人数前五的课程  v_top5
 CREATE VIEW v_top5 AS
 SELECT *
 FROM (
@@ -218,7 +237,7 @@ FROM (
 ) x
 WHERE pos <= 5;
 
--- 23  班级排名  v_ranked
+-- 24  班级排名  v_ranked
 CREATE VIEW v_ranked AS
 SELECT cid, tid, sid, full_name, ROUND(AVG(score), 2) AS mean_score,
   COUNT(CASE WHEN score < 60 THEN 1 END) AS fail_n,
@@ -227,13 +246,13 @@ FROM v_tracking
 GROUP BY cid, tid, sid, full_name
 HAVING COUNT(*) = COUNT(score);
 
--- 24  奖学金候选人  v_scholar
+-- 25  奖学金候选人  v_scholar
 CREATE VIEW v_scholar AS
 SELECT *
 FROM v_ranked
 WHERE fail_n = 0;
 
--- 25  学生工作台概览  v_my_overview
+-- 26  学生工作台概览  v_my_overview
 -- 当前登录学生本人；当前学期按 NOW() 落在 term 的起止日期内取最新一条，没有则为 NULL。
 CREATE VIEW v_my_overview AS
 SELECT m.uid, m.full_name, ma.mname AS major, c.cid AS cohort, c.cname AS cohort_name,
@@ -252,3 +271,12 @@ LEFT JOIN (
     LIMIT 1
 ) t ON TRUE
 WHERE m.kind = 'STU';
+
+-- 27  当前学期  v_current_term
+-- 与 v_my_overview 的当前学期规则一致：NOW() 落在起止日期内，有多个时取 starts 最新的一条。
+CREATE VIEW v_current_term AS
+SELECT tid, starts, ends, opens, closes
+FROM term
+WHERE NOW() BETWEEN starts AND ends
+ORDER BY starts DESC
+LIMIT 1;

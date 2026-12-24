@@ -125,12 +125,30 @@ describe('buildWeekSchedule', () => {
 		expect(week.weekStart).toBe('2026-12-21');
 		expect(week.weekEnd).toBe('2026-12-27');
 		expect(week.weekDays.map((day) => day.label)).toEqual(['周一', '周二', '周三', '周四', '周五']);
+		expect(week.courseCount).toBe(2);
 		expect(week.entryCount).toBe(3);
-		expect(week.periods).toHaveLength(3);
+		expect(week.periods).toHaveLength(4);
 		expect(week.periods[0].cells[3].entries).toHaveLength(1);
 		expect(week.periods[0].cells[3].entries[0].title).toBe('数据库原理');
 		expect(week.periods[1].cells[3].entries[0].title).toBe('数据结构');
 		expect(week.periods[2].cells[3].entries).toHaveLength(0);
+	});
+
+	it('keeps periods 7–8 in the fourth timetable block', () => {
+		const week = buildWeekSchedule(
+			[
+				slot({ period_no: 7, rid: 'B201' }),
+				slot({ period_no: 8, rid: 'B201' })
+			],
+			now
+		);
+
+		expect(week.courseCount).toBe(1);
+		expect(week.entryCount).toBe(2);
+		expect(week.periods).toHaveLength(4);
+		expect(week.periods[3].id).toBe(4);
+		expect(week.periods[3].label).toBe('第 7–8 节');
+		expect(week.periods[3].cells[3].entries).toHaveLength(1);
 	});
 
 	it('drops schedule entries outside the current week', () => {

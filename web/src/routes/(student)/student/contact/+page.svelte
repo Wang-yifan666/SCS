@@ -122,14 +122,11 @@
 						autocomplete="tel"
 						placeholder="例如 +8613800000000"
 						aria-invalid={fieldErrors.phone ? 'true' : undefined}
-						aria-describedby={fieldErrors.phone ? 'phone-hint phone-error' : 'phone-hint'}
+						aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
 						class="mt-2 h-10 w-full rounded-xl border bg-midnight/50 px-3 text-sm text-foreground placeholder:text-muted/50 focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:outline-none disabled:opacity-60 {fieldErrors.phone
 							? 'border-danger/60'
 							: 'border-line/70 focus:border-accent/50'}"
 					/>
-					<p id="phone-hint" class="mt-1 text-[11px] leading-5 text-muted">
-						7–15 位数字，可带一个前导 +；留空保存会清空手机号。
-					</p>
 					{#if fieldErrors.phone}
 						<p id="phone-error" role="alert" class="mt-1 text-[11px] text-danger">
 							{fieldErrors.phone}
@@ -147,14 +144,11 @@
 						autocomplete="email"
 						placeholder="student@example.org"
 						aria-invalid={fieldErrors.email ? 'true' : undefined}
-						aria-describedby={fieldErrors.email ? 'email-hint email-error' : 'email-hint'}
+						aria-describedby={fieldErrors.email ? 'email-error' : undefined}
 						class="mt-2 h-10 w-full rounded-xl border bg-midnight/50 px-3 text-sm text-foreground placeholder:text-muted/50 focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:outline-none disabled:opacity-60 {fieldErrors.email
 							? 'border-danger/60'
 							: 'border-line/70 focus:border-accent/50'}"
 					/>
-					<p id="email-hint" class="mt-1 text-[11px] leading-5 text-muted">
-						最长 100 个字符；留空保存会清空邮箱。
-					</p>
 					{#if fieldErrors.email}
 						<p id="email-error" role="alert" class="mt-1 text-[11px] text-danger">
 							{fieldErrors.email}
@@ -215,9 +209,6 @@
 					</dd>
 				</div>
 			</dl>
-			<p class="mt-4 text-[11px] leading-5 text-muted">
-				这里只允许修改联系方式；姓名、学号和角色由管理员维护。
-			</p>
 		</aside>
 	</div>
 {/if}

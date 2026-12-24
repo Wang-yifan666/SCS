@@ -191,7 +191,7 @@ async fn mysql_student_enrollment_evaluation_and_contact_flow()
 	assert_eq!(body["data"]["cohort"], "C1");
 	assert_eq!(body["data"]["cohort_name"], "计算机一班");
 	assert_eq!(body["data"]["advisor"], "F01");
-	assert_eq!(body["data"]["advisor_name"], "白露");
+	assert_eq!(body["data"]["advisor_name"], "薛凯");
 	assert_eq!(body["data"]["current_term"]["tid"], tid);
 	assert!(body["data"]["current_term"]["starts"].is_string());
 	assert!(body["data"]["current_term"]["ends"].is_string());

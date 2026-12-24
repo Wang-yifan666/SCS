@@ -47,7 +47,7 @@ pub(super) fn validate_date(value: &str) -> Result<String, AppError>
 	let year: u32 = value[0..4].parse().map_err(|_| AppError::InvalidInput)?;
 	let month: u32 = value[5..7].parse().map_err(|_| AppError::InvalidInput)?;
 	let day: u32 = value[8..10].parse().map_err(|_| AppError::InvalidInput)?;
-	if !(1000..=9999).contains(&year) || !(1..=12).contains(&month)
+	if !(2000..=2100).contains(&year) || !(1..=12).contains(&month)
 	{
 		return Err(AppError::InvalidInput);
 	}
@@ -176,10 +176,20 @@ mod tests
 			validate_datetime("2027-01-04T08:30:15").unwrap(),
 			"2027-01-04 08:30:15"
 		);
-		for value in ["2026-02-29", "2026-13-01", "2026-1-01", "2026-02-30"]
+		for value in [
+			"2026-02-29",
+			"2026-13-01",
+			"2026-1-01",
+			"2026-02-30",
+			"1111-02-22",
+			"1999-12-31",
+			"2101-01-01",
+		]
 		{
 			assert!(validate_date(value).is_err(), "{value}");
 		}
+		assert_eq!(validate_date("2000-01-01").unwrap(), "2000-01-01");
+		assert_eq!(validate_date("2100-12-31").unwrap(), "2100-12-31");
 		for value in [
 			"2027-01-04T24:00:00",
 			"2027-01-04T08:60:00",

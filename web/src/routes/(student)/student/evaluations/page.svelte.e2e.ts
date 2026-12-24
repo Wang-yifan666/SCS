@@ -23,7 +23,7 @@ function enrollment(overrides: Partial<StudentEnrollment> = {}): StudentEnrollme
 	};
 }
 
-test('submits one evaluation with stars and remark, and lists all terms', async ({ page }) => {
+test('submits one evaluation with stars and remark, and switches terms', async ({ page }) => {
 	const student = profile({ must_change_password: false });
 	const term = currentTerm();
 	let enrolled: StudentEnrollment[] = [
@@ -74,11 +74,14 @@ test('submits one evaluation with stars and remark, and lists all terms', async 
 	await page.goto('/student/evaluations');
 
 	await expect(page.getByRole('heading', { name: '课程评价', level: 1 })).toBeVisible();
+	const termSelect = page.getByLabel('选择学期');
+	await expect(termSelect).toHaveValue('S2');
+	await expect(termSelect.locator('option')).toHaveCount(2);
 	await expect(page.getByRole('heading', { name: '本学期 · S2' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: '其他学期 · S1' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '其他学期 · S1' })).toHaveCount(0);
 	await expect(page.getByText('已评价 5 星')).toHaveCount(1);
 	await expect(page.getByRole('button', { name: '评价：数据结构' })).toBeVisible();
-	await expect(page.getByRole('button', { name: '评价：程序设计' })).toBeVisible();
+	await expect(page.getByRole('button', { name: '评价：程序设计' })).toHaveCount(0);
 
 	await page.getByRole('button', { name: '评价：数据结构' }).click();
 	await expect(page.getByRole('button', { name: '5 星' })).toBeVisible();
@@ -95,5 +98,9 @@ test('submits one evaluation with stars and remark, and lists all terms', async 
 	expect(evaluationBody).toEqual({ oid: 102, stars: 5, remark: '讲解清晰，案例实用' });
 	await expect(page.getByRole('button', { name: '评价：数据结构' })).toHaveCount(0);
 	await expect(page.getByText('已评价 5 星')).toHaveCount(2);
+
+	await termSelect.selectOption('S1');
+	await expect(page.getByRole('heading', { name: '其他学期 · S1' })).toBeVisible();
 	await expect(page.getByRole('button', { name: '评价：程序设计' })).toBeVisible();
+	await expect(page.getByRole('button', { name: '评价：数据结构' })).toHaveCount(0);
 });

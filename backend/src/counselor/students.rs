@@ -29,6 +29,17 @@ pub(crate) async fn grades(pool: &MySqlPool, user: &AuthUser, sid: &str)
 	let sid = sid.to_owned();
 	actor::with_actor(pool, user.uid(), user.kind().db_role(), move |conn| {
 		Box::pin(async move {
+			// 先确认学生属于当前辅导员所带班级：非本班或无学籍仍返回 403。
+			let advisee: Option<i32> =
+				sqlx::query_scalar("SELECT 1 FROM v_advisees WHERE sid=? LIMIT 1")
+					.bind(&sid)
+					.fetch_optional(&mut **conn)
+					.await?;
+			if advisee.is_none()
+			{
+				return Err(AppError::Forbidden);
+			}
+			// 成绩明细仍只来自选课记录；本班学生没有选课/成绩时返回空数组。
 			let rows = sqlx::query(
 				"SELECT cid,cname,sid,full_name,tid,oid,code,title,
                     CAST(score AS DOUBLE) AS score,result_flag
@@ -37,10 +48,6 @@ pub(crate) async fn grades(pool: &MySqlPool, user: &AuthUser, sid: &str)
 			.bind(&sid)
 			.fetch_all(&mut **conn)
 			.await?;
-			if rows.is_empty()
-			{
-				return Err(AppError::Forbidden);
-			}
 			rows.iter().map(grade_from_row).collect::<Result<Vec<_>>>()
 		})
 	})

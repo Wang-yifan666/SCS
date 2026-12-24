@@ -165,6 +165,10 @@ pub(crate) fn router(state: AppState) -> Router
 		)
 		.route_layer(from_fn_with_state(Role::Tea, require_role));
 	let counselor = Router::new()
+		.route(
+			"/counselor/current-term",
+			get(counselor_handlers::get_current_term),
+		)
 		.route("/counselor/classes", get(counselor_handlers::list_classes))
 		.route(
 			"/counselor/classes/{cid}/students",

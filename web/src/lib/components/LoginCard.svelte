@@ -77,19 +77,6 @@
 	</h2>
 	<p class="mt-2 text-sm leading-6 text-muted">使用你的 SCS 账号进入课程工作区。</p>
 
-	<div
-		class="mt-6 rounded-xl border border-accent/20 bg-midnight px-4 py-3 text-xs leading-5 text-muted"
-	>
-		<span class="font-medium text-accent">初始密码</span>
-		<span class="mx-1.5 text-muted/50">·</span>
-		<code class="font-mono text-foreground">STGU@&lt;uid&gt;</code>
-		<p class="mt-1.5">
-			用户名填学号/工号；初始密码填在下方密码栏。例如 A01 →
-			<code class="font-mono text-foreground">STGU@A01</code>，2501 →
-			<code class="font-mono text-foreground">STGU@2501</code>。首次登录后必须先修改密码。
-		</p>
-	</div>
-
 	<form class="mt-6 space-y-5" aria-busy={loading} method="post" novalidate onsubmit={handleSubmit}>
 		<div>
 			<label for="username" class="mb-2 block text-xs font-medium text-muted">用户名</label>
@@ -235,16 +222,4 @@
 			{/if}
 		</button>
 	</form>
-
-	<div
-		class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-5 text-xs text-muted"
-	>
-		<span>演示环境 · 真实账号登录</span>
-		<a
-			href={resolve('/status')}
-			class="rounded-md text-accent transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
-		>
-			系统状态
-		</a>
-	</div>
 </section>

@@ -65,7 +65,7 @@
 - 两者可同时使用；不传时返回全部记录。
 
 ```json
-{"code":"OK","message":"Success","data":[{"log_id":3,"sid":"2507","oid":101,"editor":"T01","changed_at":"2026-12-22T19:19:17","old_score":84.0,"new_score":85.0,"reason":"测试复核"}]}
+{"code":"OK","message":"Success","data":[{"log_id":3,"sid":"2507","oid":101,"tid":"S2","editor":"T01","changed_at":"2026-12-22T19:19:17","old_score":84.0,"new_score":85.0,"reason":"测试复核"}]}
 ```
 
 - 数据来自 `v_changes`（`grade_log`），按变更时间倒序、log_id 倒序；同一秒内用 log_id 区分顺序。
@@ -76,7 +76,7 @@
 ## 查询约定
 
 - 除改分日志的 `sid`/`oid` 外，报表接口当前不读取筛选参数，也不分页。
-- 所有报表行都带 tid；需要按学期查看时，由前端按 tid 筛选。
+- 所有报表行都带 tid；改分日志通过 `oid` 关联 `offering` 补充 tid。前端报表中心默认展示当前学期，并可通过学期下拉列表切换，所有标签页与 CSV 导出都按所选学期筛选。
 - 接口只读，不修改任何业务数据。
 
 ## 错误汇总

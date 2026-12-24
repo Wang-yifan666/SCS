@@ -56,6 +56,7 @@ test('keeps the student sidebar and only expands workbench submenu on the workbe
 	await page.goto('/dashboard');
 	const sidebar = page.getByRole('complementary', { name: '工作台侧边栏' });
 	const nav = sidebar.getByRole('navigation', { name: '工作台导航' });
+	await expect(page.getByText(/2 门课程 · 3 节课/)).toBeVisible();
 	await expect(sidebar).toBeVisible();
 	await sidebar.evaluate((element) => element.setAttribute('data-persist-check', 'keep'));
 
@@ -85,8 +86,7 @@ test('keeps the student sidebar and only expands workbench submenu on the workbe
 		'待办事项',
 		'选课与退课',
 		'课程评价',
-		'联系方式',
-		'系统状态'
+		'联系方式'
 	]);
 
 	await nav.getByRole('link', { name: '选课与退课' }).click();

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 
-	let { href = '/' }: { href?: '/' | '/(student)/dashboard' | '/admin/people' | '/workspace' } =
+	let {
+		href = '/'
+	}: { href?: '/' | '/(student)/dashboard' | '/teacher' | '/counselor' | '/admin/people' } =
 		$props();
 </script>
 

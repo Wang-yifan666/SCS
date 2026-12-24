@@ -16,7 +16,7 @@ INSERT INTO account(uid, full_name, kind, state) VALUES
 ('A01', '赵宁', 'ADM', 'ACTIVE'),
 ('A02', '钱江', 'ADM', 'ACTIVE'),
 ('A03', '孙琳', 'ADM', 'ACTIVE'),
-('F01', '白露', 'ADV', 'ACTIVE'),
+('F01', '薛凯', 'ADV', 'ACTIVE'),
 ('F02', '孟欣', 'ADV', 'ACTIVE'),
 ('T01', '周文', 'TEA', 'ACTIVE'),
 ('T02', '林慧', 'TEA', 'ACTIVE'),

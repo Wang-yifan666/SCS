@@ -36,6 +36,48 @@ body {
 	color: var(--color-foreground);
 }
 
+/* 全局细窄滚动条：与人员列表内部滚动条保持一致的半透明样式。 */
+*::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+*::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: 999px;
+	background-color: rgba(216, 166, 232, 0.28);
+	background-clip: content-box;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+	background-color: rgba(216, 166, 232, 0.55);
+	background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+/* Firefox 不支持 ::-webkit-scrollbar，使用标准滚动条属性。 */
+@supports not selector(::-webkit-scrollbar) {
+	html,
+	body,
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: rgba(216, 166, 232, 0.32) transparent;
+	}
+}
+
 .page-grid {
 	background-image:
 		linear-gradient(to right, var(--color-line) 1px, transparent 1px),
@@ -67,4 +109,10 @@ input:-webkit-autofill:focus {
 	caret-color: var(--color-foreground);
 	box-shadow: 0 0 0 1000px var(--color-midnight) inset;
 	transition: background-color 9999s ease-out;
+}
+
+/* 登录框和改密页已有自定义“显示密码”按钮，隐藏 Edge 原生眼睛，避免出现两个图标。 */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+	display: none;
 }
