@@ -11,7 +11,7 @@
 返回当前学生的学籍概览和当前学期，供工作台展示专业、行政班、辅导员和学期范围。`current_term` 取 `NOW()` 落在起止日期内的最新学期；当前没有进行中的学期时为 `null`。
 
 ```json
-{"code":"OK","message":"Success","data":{"uid":"2501","full_name":"方晴","major":"计算机科学与技术","cohort":"C1","cohort_name":"计算机一班","advisor":"F01","advisor_name":"白露","current_term":{"tid":"S2","starts":"2026-11-24","ends":"2027-03-24","opens":"2026-11-14T00:00:00","closes":"2027-02-22T00:00:00"}}}
+{"code":"OK","message":"Success","data":{"uid":"2501","full_name":"方晴","major":"计算机科学与技术","cohort":"C1","cohort_name":"计算机一班","advisor":"F01","advisor_name":"薛凯","current_term":{"tid":"S2","starts":"2026-11-24","ends":"2027-03-24","opens":"2026-11-14T00:00:00","closes":"2027-02-22T00:00:00"}}}
 ```
 
 - `major` 是专业名称；`cohort` 是行政班编号，`cohort_name` 是行政班名称；`advisor` 是辅导员账号，`advisor_name` 是姓名。
@@ -100,6 +100,8 @@ score 为 null 表示尚未出分；stars 为 null 表示尚未评价。当前�
 ```
 
 当前没有修改或删除评价的接口，也不检查评价时间窗。
+
+前端课程评价页默认展示当前学期的已选课程，可通过学期下拉列表切换查看历史学期；页面只展示所选学期的课程。
 
 ## 联系方式
 

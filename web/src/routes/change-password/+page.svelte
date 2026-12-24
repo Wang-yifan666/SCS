@@ -137,14 +137,6 @@
 						<span>{ROLE_LABELS[user.kind]}</span>
 						<span class="mx-1.5 text-muted/50">·</span>
 						<code class="font-mono text-foreground">{user.uid}</code>
-						{#if user.must_change_password}
-							<p class="mt-1.5">
-								初始密码规则：<code class="font-mono text-foreground">
-									STGU@&lt;uid&gt;
-								</code>（当前账号为
-								<code class="font-mono text-foreground">STGU@{user.uid}</code>）。
-							</p>
-						{/if}
 					</div>
 
 					<form

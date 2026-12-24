@@ -11,8 +11,7 @@
 		{ key: 'dashboard', label: '工作台', href: '/(student)/dashboard' },
 		{ key: 'enroll', label: '选课与退课', href: '/(student)/student/enroll' },
 		{ key: 'evaluations', label: '课程评价', href: '/(student)/student/evaluations' },
-		{ key: 'contact', label: '联系方式', href: '/(student)/student/contact' },
-		{ key: 'status', label: '系统状态', href: '/status' }
+		{ key: 'contact', label: '联系方式', href: '/(student)/student/contact' }
 	] as const;
 </script>
 

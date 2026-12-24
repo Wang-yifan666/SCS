@@ -111,12 +111,6 @@
 						{service.label}
 					</a>
 				{/each}
-
-				<div class="my-3 border-t border-line/60"></div>
-				<a href={resolve('/status')} class={navLinkClass(false)}>
-					<DashboardIcon name="status" class="h-[18px] w-[18px]" />
-					系统状态
-				</a>
 			</nav>
 		</aside>
 

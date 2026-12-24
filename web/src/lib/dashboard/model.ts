@@ -3,7 +3,8 @@ import type { CurrentTerm, StudentEnrollment, StudentScheduleEntry } from '../ap
 export const PERIOD_BLOCKS = [
 	{ id: 1, label: '第 1–2 节', time: '上午' },
 	{ id: 2, label: '第 3–4 节', time: '上午' },
-	{ id: 3, label: '第 5–6 节', time: '下午' }
+	{ id: 3, label: '第 5–6 节', time: '下午' },
+	{ id: 4, label: '第 7–8 节', time: '下午' }
 ] as const;
 
 const DAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const;
@@ -31,6 +32,7 @@ export interface WeekSchedule {
 	weekEnd: string;
 	weekDays: ScheduleDay[];
 	periods: SchedulePeriod[];
+	courseCount: number;
 	entryCount: number;
 }
 
@@ -190,7 +192,9 @@ export function buildWeekSchedule(
 		}))
 	}));
 
-	return { weekStart, weekEnd, weekDays, periods, entryCount: inWeek.length };
+	const courseCount = new Set(inWeek.map((entry) => entry.code)).size;
+
+	return { weekStart, weekEnd, weekDays, periods, courseCount, entryCount: inWeek.length };
 }
 
 export function courseTone(code: string): string {

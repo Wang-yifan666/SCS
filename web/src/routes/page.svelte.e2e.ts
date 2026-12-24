@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { jsonReply, mockStudentDashboard, profile, session } from '../lib/test/e2e-fixtures';
 
-test('renders the login entry page with the initial-password rule', async ({ page }) => {
+test('renders the login entry page', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: '学生课程管理系统', level: 1 })).toBeVisible();
 	await expect(page.getByLabel('用户名', { exact: true })).toBeVisible();
 	await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
-	await expect(page.getByText('初始密码', { exact: true })).toBeVisible();
-	await expect(page.getByText(/首次登录后必须先修改密码/)).toBeVisible();
 	await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();
+	await expect(page.getByText('初始密码', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('演示环境 · 真实账号登录')).toHaveCount(0);
 });
 
 test('treats malformed login input as a generic credential error', async ({ page }) => {
@@ -82,7 +82,7 @@ test('logs in a student through the API and redirects to the workbench', async (
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('欢迎回来');
 	await expect(page.getByText('数据库原理').first()).toBeVisible();
 	await expect(page.getByText('数据结构').first()).toBeVisible();
-	await expect(page.getByText('白露')).toBeVisible();
+	await expect(page.getByText('薛凯')).toBeVisible();
 	await expect(page.getByText('评价《数据结构》')).toBeVisible();
 	await expect(page.getByRole('link', { name: '选课与退课' })).toHaveAttribute(
 		'href',

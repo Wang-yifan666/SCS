@@ -11,7 +11,7 @@ SCS 数据库接口
   utf8mb4_0900_as_cs。
 - 后端：Rust + Axum + SQLx，使用一个应用数据库账号连接。
 - Web 登录认证在 Rust 应用层完成；后端调用本文件列出的视图和存储过程。
-- 数据库包含 14 张业务表、1 张身份辅助表 app_session、25 个视图、13 个存储
+- 数据库包含 14 张业务表、1 张身份辅助表 app_session、27 个视图、13 个存储
   过程和 9 个触发器。
 - 数据库角色为 final_stu、final_tea、final_adv、final_adm。每条受保护请求在
   同一条连接上按账号 kind 激活一个 final_* 角色，再调用 sp_set_actor(uid)；
@@ -111,7 +111,7 @@ app_session：conn_id, uid, expires_at
   主码：conn_id；MEMORY 引擎，记录当前数据库连接与当前用户的对应关系。
   uid 对应 account.uid（MEMORY 引擎不声明外键）；身份绑定有效期为 15 分钟。
 
-视图（25 个）
+视图（27 个）
 -------------
 
 v_me            获取当前连接绑定的用户身份和联系方式
@@ -119,7 +119,7 @@ v_load          教学班容量、已选人数、剩余名额和饱和度
 v_available     当前学生可选的课程（时间窗、容量、重复选课、先修条件）
 v_schedule      当前上下文可见的排课信息
 v_my_courses    学生已选课程及成绩
-v_teacher_courses 当前教师承担的教学班
+v_teacher_courses 当前教师承担的教学班；is_current 标记是否为当前学期
 v_roster        当前教师教学班的选课学生名单
 v_grade_stats   当前教师教学班的成绩统计与分数段人数
 v_ratings       课程评价人数和平均星级
@@ -131,6 +131,7 @@ v_choices       学生选课明细（管理员）
 v_work          教师授课门数、教学班数和授课节次（管理员）
 v_room_use      各学期教室占用节次（管理员）
 v_tracking      当前辅导员所带班级的学生成绩
+v_advisees      当前辅导员所带行政班的全部在籍学生（含未选课学生）
 v_class_stats   班级平均分和及格率
 v_term_stats    学生在各学期的成绩统计和不及格门数
 v_warning       有不及格课程的学业预警记录
@@ -139,9 +140,16 @@ v_top5          各班级不及格人数最多的前五门课程
 v_ranked        已全部出分学生的班级排名
 v_scholar       没有不及格课程的奖学金候选学生
 v_my_overview   当前学生本人的专业、行政班、辅导员和当前学期
+v_current_term  当前学期（NOW() 落在起止日期内、starts 最新的一条；无则为空）
 
 视图通过 v_me 获取当前连接身份。需要身份的视图在未绑定或绑定过期时返回空
 结果。
+
+v_advisees 的字段为 cid、cname、sid、full_name，列出当前 ADV 所带行政班的全部
+在籍学生（以 student 学籍记录为准，不按 account.state 过滤），未选课学生也会
+列出；空班级返回一行 sid、full_name 为 NULL 的记录，调用方统计人数时需忽略
+NULL 的 sid。v_advisees 已授权给 final_adv；在加入该视图之前安装的库需由 DBA
+执行 database/11_advisees_view.sql 补丁（按目标库动态授权，不写死库名）。
 
 存储过程（13 个）
 -----------------
@@ -233,12 +241,14 @@ au_score     修改成绩后自动写入 grade_log
 
 - 数据库结构以 `database/01_schema.sql` 及后续 02–07 脚本为准；字段类型、索引和自增
   方式以该定义为准。
-- `final_adv` 对 `v_ranked` 的 `SELECT` 授权已包含在 `database/05_roles.sql` 中，
-  辅导员排名接口不依赖测试库临时授权。
+- `final_adv` 对 `v_ranked` 和 `v_advisees` 的 `SELECT` 授权已包含在
+  `database/05_roles.sql` 中，辅导员排名和完整名单接口不依赖测试库临时授权。
 - final_adv 只有跟踪类视图权限，没有 student、account 等基础表权限。辅导员班级
-  和学生名单基于 v_tracking 去重，只能看到至少有一条选课记录的本班学生；如果需
-  要完整行政班名单，需要数据库组新增专用视图（例如 v_advisees）并授予 final_adv，
-  或明确调整基础表授权。详见 docs/Phase7-counselor.md。
+  列表和学生名单读取 v_advisees（当前 ADV 所带班级的全部在籍学生，含未选课学生；
+  空班级返回一行 NULL 学号），成绩明细仍读取 v_tracking；本班无选课记录的学生在
+  成绩接口返回空数组，非本班学生仍返回 403。在加入 v_advisees 之前安装的库需由
+  DBA 执行 database/11_advisees_view.sql 补丁创建视图并授权。详见
+  docs/Phase7-counselor.md 与 database/README.md。
 - 样例脚本中的账号初始 password_hash 为 NULL。安装 01–07 后由部署命令
   `init-accounts` 为所有空哈希账号写入默认初始密码 `STGU@uid` 并置
   must_change_password=1；A01、A02、A03 和全部非管理员样例账号都会获得初始密码。

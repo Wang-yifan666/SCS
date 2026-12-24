@@ -3,7 +3,7 @@ use axum::extract::{Path, State};
 use axum::{Extension, Json};
 
 use crate::auth::AuthUser;
-use crate::counselor::{analytics, classes, ranking, students};
+use crate::counselor::{analytics, classes, current_term, ranking, students};
 use crate::error::AppError;
 use crate::response::ApiResponse;
 use crate::state::AppState;
@@ -22,6 +22,16 @@ pub(crate) async fn list_classes(
 {
 	Ok(Json(ApiResponse::success(
 		classes::list_classes(&state.db, &user).await?,
+	)))
+}
+
+pub(crate) async fn get_current_term(
+	State(state): State<AppState>,
+	Extension(user): Extension<AuthUser>,
+) -> Result<Reply<Option<current_term::CurrentTerm>>, AppError>
+{
+	Ok(Json(ApiResponse::success(
+		current_term::get(&state.db, &user).await?,
 	)))
 }
 

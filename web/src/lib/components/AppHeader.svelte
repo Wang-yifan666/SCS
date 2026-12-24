@@ -12,7 +12,7 @@
 		homeHref = '/'
 	}: {
 		user: Profile;
-		homeHref?: '/' | '/(student)/dashboard' | '/admin/people' | '/workspace';
+		homeHref?: '/' | '/(student)/dashboard' | '/teacher' | '/counselor' | '/admin/people';
 	} = $props();
 
 	async function signOut() {
@@ -28,12 +28,6 @@
 		<BrandMark href={homeHref} />
 
 		<div class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-			<a
-				href={resolve('/status')}
-				class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
-			>
-				系统状态
-			</a>
 			<a
 				href={resolve('/change-password')}
 				class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"

@@ -25,9 +25,19 @@
 	let rating = $state(0);
 	let remark = $state('');
 	let submittingOid = $state<number | null>(null);
+	let selectedTid = $state('');
 
 	const currentTerm = $derived(overview?.current_term ?? null);
 	const groups = $derived(groupEnrollmentsByTerm(enrollments, currentTerm?.tid ?? null));
+	const termOptions = $derived.by(() => {
+		const options = groups.map((group) => ({ tid: group.tid, current: group.current }));
+		if (currentTerm && !options.some((item) => item.tid === currentTerm.tid)) {
+			options.unshift({ tid: currentTerm.tid, current: true });
+		}
+		return options;
+	});
+	const visibleGroups = $derived(groups.filter((group) => group.tid === selectedTid));
+	const isCurrentTerm = $derived(currentTerm !== null && selectedTid === currentTerm.tid);
 	const currentTermLabel = $derived(
 		currentTerm
 			? `${currentTerm.tid} · ${currentTerm.starts} 至 ${currentTerm.ends}`
@@ -50,6 +60,11 @@
 			]);
 			overview = overviewData;
 			enrollments = enrollmentData;
+			const groupList = groupEnrollmentsByTerm(
+				enrollmentData,
+				overviewData.current_term?.tid ?? null
+			);
+			selectedTid = overviewData.current_term?.tid ?? groupList[0]?.tid ?? '';
 		} catch (cause) {
 			if (await redirectOnAuthFailure(cause)) return;
 			bootError = describeError(cause, '无法加载课程评价，请稍后重试。');
@@ -166,10 +181,28 @@
 		</p>
 		<h1 class="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">课程评价</h1>
 		<p class="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-[15px]">
-			为已选课程提交 1–5
-			星评分和可选评价内容。每门课程只能评价一次，提交后不可修改；当前学期和其他学期的已选课程都会列出。
+			为已选课程提交 1–5 星评分和可选评价内容。每门课程只能评价一次，提交后不可修改。
 		</p>
 	</header>
+
+	{#if groups.length > 0}
+		<div class="mt-5 flex flex-wrap items-end gap-3">
+			<label class="flex items-center gap-2 text-xs text-muted">
+				学期
+				<select
+					aria-label="选择学期"
+					bind:value={selectedTid}
+					class="h-10 min-w-36 rounded-xl border border-line/70 bg-midnight px-3 text-sm text-foreground focus:border-accent/50 focus:outline-none"
+				>
+					{#each termOptions as term (term.tid)}
+						<option value={term.tid}>
+							{term.tid}{term.current ? '（当前学期）' : ''}
+						</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+	{/if}
 
 	{#if notice}
 		<div
@@ -195,9 +228,17 @@
 			<p class="text-sm text-muted">暂无已选课程，暂时不能评价。</p>
 			<p class="mt-1 text-xs text-muted/80">请先到“选课与退课”选择教学班。</p>
 		</section>
+	{:else if visibleGroups.length === 0}
+		<section
+			class="mt-6 rounded-3xl border border-dashed border-line/70 bg-surface px-5 py-12 text-center"
+		>
+			<p class="text-sm text-muted">
+				{isCurrentTerm ? '当前学期暂无已选课程。' : '该学期暂无已选课程。'}
+			</p>
+		</section>
 	{:else}
 		<div class="mt-6 space-y-6">
-			{#each groups as group (group.tid)}
+			{#each visibleGroups as group (group.tid)}
 				<section
 					aria-labelledby={`term-${group.tid}`}
 					class="rounded-3xl border border-line/70 bg-surface p-5 shadow-[var(--shadow-panel)] sm:p-6"

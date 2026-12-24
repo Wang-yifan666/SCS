@@ -22,6 +22,7 @@ pub(crate) struct TeacherOffering
 	free_seats: i64,
 	fill_pct: f64,
 	deadline: String,
+	is_current: bool,
 }
 
 pub(crate) async fn list(pool: &MySqlPool, user: &AuthUser) -> Result<Vec<TeacherOffering>>
@@ -32,7 +33,8 @@ pub(crate) async fn list(pool: &MySqlPool, user: &AuthUser) -> Result<Vec<Teache
 				"SELECT tid,oid,code,title,CAST(credits AS DOUBLE) AS credits,section_no,
                     teacher,teacher_name,capacity,taken,free_seats,
                     CAST(fill_pct AS DOUBLE) AS fill_pct,
-                    DATE_FORMAT(deadline,'%Y-%m-%dT%H:%i:%s') AS deadline
+                    DATE_FORMAT(deadline,'%Y-%m-%dT%H:%i:%s') AS deadline,
+                    is_current
                 FROM v_teacher_courses ORDER BY tid,oid",
 			)
 			.fetch_all(&mut **conn)
@@ -61,5 +63,6 @@ fn offering_from_row(row: &MySqlRow) -> Result<TeacherOffering>
 		free_seats: row.try_get("free_seats")?,
 		fill_pct: row.try_get("fill_pct")?,
 		deadline: row.try_get("deadline")?,
+		is_current: row.try_get::<i64, _>("is_current")? != 0,
 	})
 }

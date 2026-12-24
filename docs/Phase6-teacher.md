@@ -7,10 +7,10 @@
 `GET /api/v1/teacher/offerings`
 
 ```json
-{"code":"OK","message":"Success","data":[{"tid":"S2","oid":101,"code":"DB","title":"数据库原理","credits":3.0,"section_no":1,"teacher":"T01","teacher_name":"周文","capacity":10,"taken":7,"free_seats":3,"fill_pct":70.0,"deadline":"2027-04-02T12:00:00"}]}
+{"code":"OK","message":"Success","data":[{"tid":"S2","oid":101,"code":"DB","title":"数据库原理","credits":3.0,"section_no":1,"teacher":"T01","teacher_name":"周文","capacity":10,"taken":7,"free_seats":3,"fill_pct":70.0,"deadline":"2027-04-02T12:00:00","is_current":true}]}
 ```
 
-owner 关系由 `v_teacher_courses` 决定；教师只能看到自己承担的教学班。
+owner 关系由 `v_teacher_courses` 决定；教师只能看到自己承担的教学班。`is_current` 由视图按当前学期计算（与 `v_my_overview` 的当前学期规则一致），教师工作台默认展示当前学期教学班，可通过学期下拉列表切换查看其他学期。
 
 ## 教学班名单
 
@@ -21,6 +21,8 @@ owner 关系由 `v_teacher_courses` 决定；教师只能看到自己承担的�
 ```
 
 score 为 null 表示尚未录入。教学班不存在或不属于当前教师时返回 403 `FORBIDDEN`。
+
+前端只读名单默认按成绩从高到低排列，未出分学生排在最后；支持按成绩、学号或姓名排序，并可切换降序/升序以及只查看不及格（低于 60 分，不含未出分）。“修改成绩”弹窗支持按姓名、学号或行政班搜索。
 
 ## 成绩分布
 

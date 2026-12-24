@@ -161,6 +161,137 @@ test('admin can create, approve, and reset a person through the UI', async ({ pa
 	});
 });
 
+test('admin can edit a person name and adjust a student cohort', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const admin = profile({
+		uid: 'A01',
+		full_name: '系统管理员',
+		kind: 'ADM',
+		must_change_password: false
+	});
+	const cohorts = [
+		{ cid: 'C1', cname: '计算机一班', mid: 'CS', advisor: 'F01' },
+		{ cid: 'C2', cname: '计算机二班', mid: 'CS', advisor: 'F02' }
+	];
+	const people: Person[] = [
+		person('T9001', {
+			full_name: '测试教师',
+			kind: 'TEA',
+			state: 'ACTIVE',
+			must_change_password: false
+		}),
+		{
+			...person('S9001', {
+				full_name: '测试学生',
+				kind: 'STU',
+				state: 'ACTIVE',
+				must_change_password: false
+			}),
+			cid: 'C1'
+		}
+	];
+	const patches: Array<{ uid: string; body: Record<string, unknown> }> = [];
+
+	await page.route('**/api/v1/auth/login', (route) => route.fulfill(jsonReply(session(admin))));
+	await page.route('**/api/v1/users/me', (route) => route.fulfill(jsonReply(admin)));
+	await page.route('**/api/v1/admin/**', async (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const path = url.pathname;
+		const method = request.method();
+
+		if (method === 'GET' && path === '/api/v1/admin/cohorts') {
+			await route.fulfill(jsonReply(cohorts));
+			return;
+		}
+
+		if (method === 'GET' && path === '/api/v1/admin/people') {
+			const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+			const state = url.searchParams.get('state') ?? '';
+			const kind = url.searchParams.get('kind') ?? '';
+			const items = people.filter(
+				(item) =>
+					(!q || item.uid.toLowerCase().includes(q) || item.full_name.toLowerCase().includes(q)) &&
+					(!state || item.state === state) &&
+					(!kind || item.kind === kind)
+			);
+			await route.fulfill(jsonReply({ items, total: items.length, page: 1, page_size: 100 }));
+			return;
+		}
+
+		const patchMatch = path.match(/^\/api\/v1\/admin\/people\/([^/]+)$/);
+		if (method === 'PATCH' && patchMatch) {
+			const uid = decodeURIComponent(patchMatch[1]);
+			const body = request.postDataJSON() as { full_name?: string; cid?: string };
+			patches.push({ uid, body });
+			const target = people.find((item) => item.uid === uid);
+			if (!target) {
+				await route.fulfill(
+					jsonReply(null, { status: 404, code: 'ACCOUNT_NOT_FOUND', message: '账号不存在' })
+				);
+				return;
+			}
+			if (body.full_name !== undefined) target.full_name = body.full_name;
+			if (body.cid !== undefined) target.cid = body.cid;
+			await route.fulfill(jsonReply(target));
+			return;
+		}
+
+		await route.fulfill(
+			jsonReply(null, { status: 404, code: 'NOT_FOUND', message: '未模拟该管理接口' })
+		);
+	});
+
+	await page.goto('/');
+	await page.getByLabel('用户名', { exact: true }).fill('A01');
+	await page.getByLabel('密码', { exact: true }).fill('STGU@A01');
+	await page.getByRole('button', { name: '登录', exact: true }).click();
+
+	await expect(page).toHaveURL('/admin/people');
+	await expect(page.getByRole('heading', { name: '人员管理', level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole('navigation', { name: '角色工作台导航' }).getByRole('link', { name: '基础数据' })
+	).toBeVisible();
+
+	const teacherRow = page.getByRole('row', { name: /T9001/ });
+	const studentRow = page.getByRole('row', { name: /S9001/ });
+	await expect(teacherRow).toContainText('测试教师');
+	await expect(studentRow).toContainText('计算机一班');
+	await expect(page.getByText('共 2 人。')).toBeVisible();
+
+	// 编辑教师姓名：不显示行政班字段。
+	await teacherRow.getByRole('button', { name: '编辑资料', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: '编辑人员资料' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByLabel('姓名', { exact: true })).toHaveValue('测试教师');
+	await expect(dialog.getByLabel('行政班', { exact: true })).toHaveCount(0);
+	await dialog.getByLabel('姓名', { exact: true }).fill('测试教师改');
+	await dialog.getByRole('button', { name: '保存修改', exact: true }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByText(/已更新 T9001 的资料/)).toBeVisible();
+	await expect(teacherRow).toContainText('测试教师改');
+	expect(patches.find((item) => item.uid === 'T9001')?.body).toEqual({ full_name: '测试教师改' });
+
+	// 编辑学生姓名与行政班：姓名必填校验，保存后列表同步新行政班。
+	await studentRow.getByRole('button', { name: '编辑资料', exact: true }).click();
+	await expect(dialog).toBeVisible();
+	await dialog.getByLabel('姓名', { exact: true }).fill('');
+	await dialog.getByRole('button', { name: '保存修改', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toHaveText('请输入姓名。');
+	await dialog.getByLabel('姓名', { exact: true }).fill('测试学生改');
+	await dialog.getByLabel('行政班', { exact: true }).selectOption('C2');
+	await dialog.getByRole('button', { name: '保存修改', exact: true }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByText(/已更新 S9001 的资料/)).toBeVisible();
+	await expect(studentRow).toContainText('测试学生改');
+	await expect(studentRow).toContainText('C2');
+	await expect(studentRow).toContainText('计算机二班');
+	expect(patches.find((item) => item.uid === 'S9001')?.body).toEqual({
+		full_name: '测试学生改',
+		cid: 'C2'
+	});
+});
+
 test('keeps the page fixed and scrolls only the people list', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 820 });
 	const admin = profile({
@@ -194,6 +325,16 @@ test('keeps the page fixed and scrolls only the people list', async ({ page }) =
 
 	await expect(page).toHaveURL('/admin/people');
 	await page.getByRole('row', { name: /T001/ }).waitFor();
+
+	const createCard = await page
+		.locator('section[aria-labelledby="create-person-heading"]')
+		.boundingBox();
+	const listCard = await page
+		.locator('section[aria-labelledby="people-list-heading"]')
+		.boundingBox();
+	if (!createCard || !listCard) throw new Error('people page cards should be visible');
+	expect(Math.round(createCard.width)).toBe(360);
+	expect(listCard.width).toBeGreaterThan(900);
 
 	const pageMetrics = await page.evaluate(() => ({
 		innerHeight: window.innerHeight,

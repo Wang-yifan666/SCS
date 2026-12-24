@@ -12,6 +12,7 @@ GRANT SELECT ON study_final.v_schedule TO 'final_stu', 'final_tea', 'final_adv',
 GRANT SELECT ON study_final.v_available TO 'final_stu';
 GRANT SELECT ON study_final.v_my_courses TO 'final_stu';
 GRANT SELECT ON study_final.v_my_overview TO 'final_stu';
+GRANT SELECT ON study_final.v_current_term TO 'final_stu', 'final_tea', 'final_adv', 'final_adm';
 GRANT EXECUTE ON PROCEDURE study_final.sp_contact TO 'final_stu';
 GRANT EXECUTE ON PROCEDURE study_final.sp_choose TO 'final_stu';
 GRANT EXECUTE ON PROCEDURE study_final.sp_rate TO 'final_stu';
@@ -20,6 +21,8 @@ GRANT SELECT ON study_final.v_roster TO 'final_tea';
 GRANT SELECT ON study_final.v_grade_stats TO 'final_tea';
 GRANT SELECT ON study_final.v_ratings TO 'final_tea';
 GRANT EXECUTE ON PROCEDURE study_final.sp_grade TO 'final_tea';
+-- 班级完整名单（含未选课学生）使用 v_advisees；成绩、统计和排名仍使用 v_tracking 系视图。
+GRANT SELECT ON study_final.v_advisees TO 'final_adv';
 GRANT SELECT ON study_final.v_tracking TO 'final_adv';
 GRANT SELECT ON study_final.v_class_stats TO 'final_adv';
 GRANT SELECT ON study_final.v_term_stats TO 'final_adv';

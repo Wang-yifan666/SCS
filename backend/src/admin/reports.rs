@@ -22,6 +22,7 @@ pub(crate) struct GradeChange
 	log_id: i64,
 	sid: String,
 	oid: i32,
+	tid: String,
 	editor: String,
 	changed_at: String,
 	old_score: f64,
@@ -107,13 +108,14 @@ pub(crate) async fn grade_changes(
 	actor::with_actor(pool, user.uid(), user.kind().db_role(), move |conn| {
 		Box::pin(async move {
 			let rows = sqlx::query(
-				"SELECT CAST(log_id AS SIGNED) AS log_id,sid,oid,editor,
-                    DATE_FORMAT(changed_at,'%Y-%m-%dT%H:%i:%s') AS changed_at,
-                    CAST(old_score AS DOUBLE) AS old_score,
-                    CAST(new_score AS DOUBLE) AS new_score,reason
-                FROM v_changes
-                WHERE (? IS NULL OR sid=?) AND (? IS NULL OR oid=?)
-                ORDER BY changed_at DESC,log_id DESC",
+				"SELECT CAST(c.log_id AS SIGNED) AS log_id,c.sid,c.oid,o.tid,c.editor,
+                    DATE_FORMAT(c.changed_at,'%Y-%m-%dT%H:%i:%s') AS changed_at,
+                    CAST(c.old_score AS DOUBLE) AS old_score,
+                    CAST(c.new_score AS DOUBLE) AS new_score,c.reason
+                FROM v_changes c
+                JOIN offering o ON o.oid = c.oid
+                WHERE (? IS NULL OR c.sid=?) AND (? IS NULL OR c.oid=?)
+                ORDER BY c.changed_at DESC,c.log_id DESC",
 			)
 			.bind(query.sid.as_deref())
 			.bind(query.sid.as_deref())
@@ -228,6 +230,7 @@ fn change_from_row(row: &MySqlRow) -> Result<GradeChange>
 		log_id: row.try_get("log_id")?,
 		sid: row.try_get("sid")?,
 		oid: row.try_get("oid")?,
+		tid: row.try_get("tid")?,
 		editor: row.try_get("editor")?,
 		changed_at: row.try_get("changed_at")?,
 		old_score: row.try_get("old_score")?,

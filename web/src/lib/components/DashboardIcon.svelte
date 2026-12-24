@@ -27,8 +27,6 @@
 	{:else if name === 'tasks'}
 		<rect x="3" y="3" width="18" height="18" rx="4" />
 		<path d="m8 12 2.5 2.5L16 9" />
-	{:else if name === 'status'}
-		<path d="M22 12h-4l-3 8-4-16-3 8H2" />
 	{:else if name === 'logout'}
 		<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
 	{:else if name === 'book'}

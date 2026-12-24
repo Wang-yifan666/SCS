@@ -95,8 +95,9 @@ test('redirects a non-student away from student service pages', async ({ page })
 	});
 
 	await mockStudentSession(page, teacher);
+	await page.route('**/api/v1/teacher/offerings', (route) => route.fulfill(jsonReply([])));
 	await page.goto('/student/contact');
 
-	await expect(page).toHaveURL('/workspace');
+	await expect(page).toHaveURL('/teacher');
 	await expect(page.getByRole('heading', { name: '教师工作台', level: 1 })).toBeVisible();
 });

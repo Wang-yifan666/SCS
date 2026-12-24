@@ -27,9 +27,11 @@ pub(crate) async fn list_classes(pool: &MySqlPool, user: &AuthUser) -> Result<Ve
 {
 	actor::with_actor(pool, user.uid(), user.kind().db_role(), move |conn| {
 		Box::pin(async move {
+			// v_advisees 包含全部在籍学生；空班级返回一行 sid 为 NULL 的记录，
+			// COUNT(sid) 忽略 NULL，因此空班级显示 0 人而不会被漏掉。
 			let rows = sqlx::query(
-				"SELECT cid,cname,CAST(COUNT(DISTINCT sid) AS SIGNED) AS students
-                FROM v_tracking GROUP BY cid,cname ORDER BY cid",
+				"SELECT cid,cname,CAST(COUNT(sid) AS SIGNED) AS students
+                FROM v_advisees GROUP BY cid,cname ORDER BY cid",
 			)
 			.fetch_all(&mut **conn)
 			.await?;
@@ -49,9 +51,10 @@ pub(crate) async fn list_students(
 	actor::with_actor(pool, user.uid(), user.kind().db_role(), move |conn| {
 		Box::pin(async move {
 			ensure_class(conn, &cid).await?;
+			// sid IS NOT NULL 过滤掉空班级的占位行；本班未选课学生仍会列出。
 			let rows = sqlx::query(
-				"SELECT DISTINCT cid,cname,sid,full_name
-                FROM v_tracking WHERE cid=? ORDER BY sid",
+				"SELECT cid,cname,sid,full_name
+                FROM v_advisees WHERE cid=? AND sid IS NOT NULL ORDER BY sid",
 			)
 			.bind(&cid)
 			.fetch_all(&mut **conn)

@@ -69,7 +69,10 @@ GET    /teacher/offerings/{oid}/stats
 GET    /teacher/offerings/{oid}/ratings
 PATCH  /teacher/offerings/{oid}/grades/{sid}
 
+说明：GET /teacher/offerings 返回的每个教学班含 is_current（当前学期标记）；教师工作台默认只展示当前学期教学班，可通过学期下拉列表切换查看其他学期。
+
 辅导员（已实现，详见 Phase7-counselor.md）
+GET    /counselor/current-term
 GET    /counselor/classes
 GET    /counselor/classes/{cid}/students
 GET    /counselor/students/{sid}/grades
@@ -89,10 +92,14 @@ GET    /admin/reports/teacher-workload
 GET    /admin/reports/room-usage
 GET    /admin/reports/ratings
 
+说明：改分日志返回的每条记录含 tid；管理员报表中心默认展示当前学期，可通过学期
+下拉列表切换，所有标签页和 CSV 导出均按所选学期筛选。
+
 说明
 ----
 认证、管理员接口、基础档案与排课、学生接口、教师接口、辅导员接口和管理员报表
 的请求字段、响应和错误码，以对应的 Phase2 至 Phase8 文档为准。
 
-数据库安装脚本 `database/05_roles.sql` 已包含 final_adv 对 v_ranked 的 SELECT 授权，
-辅导员排名接口可以直接使用。
+数据库安装脚本 `database/05_roles.sql` 已包含 final_adv 对 v_ranked、v_advisees 的
+SELECT 授权，辅导员排名和完整班级名单接口可以直接使用。已经安装过的数据库需要按
+`database/README.md` 执行 `database/11_advisees_view.sql` 补齐 v_advisees。

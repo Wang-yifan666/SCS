@@ -212,7 +212,7 @@
 					<h2 class="text-base font-semibold text-foreground">本周课表</h2>
 					<p class="mt-1 text-xs text-muted">
 						{#if weekSchedule.entryCount > 0}
-							{weekSchedule.weekStart} 至 {weekSchedule.weekEnd} · 6 个上课时段
+							{weekSchedule.weekStart} 至 {weekSchedule.weekEnd} · {weekSchedule.courseCount} 门课程 · {weekSchedule.entryCount} 节课
 						{:else if currentTerm}
 							{weekSchedule.weekStart} 至 {weekSchedule.weekEnd} · 本周暂无排课
 						{:else}
